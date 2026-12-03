@@ -26,6 +26,7 @@
     "vitest": "4.1.12"
   },
   "dependencies": {
+    "@sentry/browser": "^11.18.0",
     "@types/three": "^0.185.4",
     "bitecs": "^0.4.0",
     "lil-gui": "^0.21.0",
