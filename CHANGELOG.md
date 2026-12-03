@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.2.1...v1.3.0) (2026-12-03)
+
+
+### Features
+
+* add Sentry error reporting ([#128](https://github.com/forbiddenlink/ocean-simulator/issues/128)) ([a01c121](https://github.com/forbiddenlink/ocean-simulator/commit/a01c1217d135a4626ad1b770d7eb4a2596bf5d8a))
+
 ## [1.2.1](https://github.com/forbiddenlink/ocean-simulator/compare/v1.2.0...v1.2.1) (2026-11-27)
 
 
