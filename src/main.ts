@@ -1,5 +1,6 @@
 import './style.css';
 import posthog from 'posthog-js';
+import { initSentry } from './sentry';
 import { OceanSimulator } from './OceanSimulator';
 import {
   CreatureModelLoader,
@@ -78,3 +79,6 @@ try {
     'This simulation needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.';
   (mainContent ?? document.body).appendChild(message);
 }
+
+// Error reporting loads after startup and stays off unless VITE_SENTRY_DSN is set.
+window.setTimeout(initSentry, 1500);
