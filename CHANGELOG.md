@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.0...v1.3.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **release:** request workflows permission on the release app token ([#131](https://github.com/forbiddenlink/ocean-simulator/issues/131)) ([884d308](https://github.com/forbiddenlink/ocean-simulator/commit/884d30802584d3f53a73e2615dde274afee117d7))
+
 ## [1.3.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.2.1...v1.3.0) (2026-12-03)
 
 
