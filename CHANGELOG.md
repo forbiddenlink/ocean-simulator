@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.1...v1.3.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ui:** hide the debug GUI outside dev and ?debug ([#133](https://github.com/forbiddenlink/ocean-simulator/issues/133)) ([faa1d92](https://github.com/forbiddenlink/ocean-simulator/commit/faa1d92d83a45d986e5c7c404cf1c1a8c97940a1))
+
 ## [1.3.1](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.0...v1.3.1) (2026-12-07)
 
 
