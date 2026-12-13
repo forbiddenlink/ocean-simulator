@@ -121,6 +121,10 @@ export class OceanSimulator {
     // Setup debug GUI
     this.debugGui = new GUI({ title: 'Ocean Simulator Debug', closeFolders: true });
     this.debugGui.close(); // Start collapsed so ocean is visible
+    // Tuning panel is for development only; production shows it only with ?debug.
+    if (!import.meta.env.DEV && !new URLSearchParams(window.location.search).has('debug')) {
+      this.debugGui.hide();
+    }
     
     // Place the debug GUI below the top-right info panel. The styles go on the GUI's own
     // element: its parent is <body>, so styling the parent never moved the panel.
