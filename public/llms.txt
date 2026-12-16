@@ -1,26 +1,19 @@
 # Ocean Ecosystem Simulator
 
-> A cinematic, real-time 3D underwater ecosystem that runs in the browser. Hundreds of
-> living marine creatures with schooling AI and predator-prey dynamics, rendered with a
-> "Cinematic Deep" art direction: volumetric god rays, Beer-Lambert depth grading, and
-> AgX filmic tonemapping. Built with Three.js and bitECS.
+> A cinematic, real-time 3D underwater ecosystem that runs in the browser, with hundreds of marine creatures, schooling behaviour and volumetric lighting, built with Three.js and bitECS.
 
-## What it is
-- An interactive WebGL demo / portfolio piece, not a product. Free to view, no account.
-- Explore with WASD + mouse (Q/E for up/down, H toggles the UI).
+An interactive WebGL demo and portfolio piece, not a product. It is free to view and needs no account. Explore with WASD and mouse (Q/E for up/down, H toggles the UI).
+
+## Demo
+- [Ocean Ecosystem Simulator](https://ocean-simulator-silk.vercel.app/): the live interactive simulation
+- [Hero flythrough video](https://ocean-simulator-silk.vercel.app/hero.mp4): 18-second in-engine cinematic dive through the light shafts and reef
+- [Preview image](https://ocean-simulator-silk.vercel.app/og-image.png): social preview of the Cinematic Deep look
 
 ## Technology
-- Rendering: Three.js (WebGL2), postprocessing library, custom GLSL shaders
-- Simulation: bitECS entity-component-system; FIRA steering + Reynolds boids schooling
-- Build: Vite + TypeScript
+- Rendering: Three.js (WebGL2), postprocessing library and custom GLSL shaders
+- Simulation: bitECS entity-component-system with FIRA steering and Reynolds boids schooling
+- Techniques: per-channel Beer-Lambert underwater absorption, volumetric god rays, instanced GPU fish, AgX tonemapping, Catmull-Rom camera flythrough
+- Build: Vite and TypeScript
 
-## Notable techniques
-- Per-channel Beer-Lambert underwater absorption + exponential depth fog
-- Volumetric god-ray light shafts (billboard columns, animated shimmer)
-- Instanced GPU fish with vertex-shader swim animation, countershading, fresnel rim, iridescence
-- AgX tonemapping, film grain, chromatic aberration, bloom, vignette
-- Cinematic camera flythrough (Catmull-Rom keyframe path)
-
-## Assets
-- Hero flythrough video: /hero.mp4
-- Social/preview image: /og-image.png
+## Optional
+- [Source code on GitHub](https://github.com/forbiddenlink/ocean-simulator): repository and the Cinematic Deep rendering case study in the README
