@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.3](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.2...v1.3.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** patch vite and semver advisories ([#137](https://github.com/forbiddenlink/ocean-simulator/issues/137)) ([15ff6be](https://github.com/forbiddenlink/ocean-simulator/commit/15ff6bee49b6fb18caddf8a96870fe054f8c7e1b))
+* **seo:** give llms.txt real markdown links ([#135](https://github.com/forbiddenlink/ocean-simulator/issues/135)) ([79191f5](https://github.com/forbiddenlink/ocean-simulator/commit/79191f5c9d462f3c368abc4a4f1bd4bec5c320cf))
+
 ## [1.3.2](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.1...v1.3.2) (2026-12-13)
 
 
