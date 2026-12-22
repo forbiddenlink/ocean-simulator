@@ -9,6 +9,7 @@
   "far": 400,
   "sunDirectionTowardSun": [-0.35, 0.86, -0.36],
   "sway": false,
+  "hide": [".atl-ui"],
   "shots": [
     {
       "key": 1,
