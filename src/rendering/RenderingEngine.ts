@@ -128,7 +128,9 @@ export class RenderingEngine {
       .catch((err) => console.warn('[reef-props] load failed', err));
 
     // Kelp forests (GPU sway) near origin + reef edges
-    this.kelpForest = new KelpForest(this.scene, -30, 75);
+    // Touch-first devices get lighter plants.
+    const kelpDetail = window.matchMedia('(pointer: coarse)').matches ? 'light' : 'full';
+    this.kelpForest = new KelpForest(this.scene, -30, 75, kelpDetail);
 
     // Anemones clustered on reefs
     this.anemones = new SeaAnemones(this.scene, -30, 55);
