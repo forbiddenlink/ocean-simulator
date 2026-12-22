@@ -6,7 +6,18 @@ import { CoralFormations } from './CoralFormations';
 /** Blade outline: half width as a share of the widest point, from bladder to tip. */
 const BLADE_PROFILE = [0.1, 0.55, 0.88, 1, 0.97, 0.84, 0.6, 0.32, 0];
 const STIPE_SIDES = 4;
-const STIPE_SEGMENTS = 14;
+
+export type KelpDetail = 'full' | 'light';
+
+/**
+ * Light is for phones: about a quarter of the triangles, which the shadow pass draws a second
+ * time. Fewer blades are drawn wider so the plants keep their mass. `profileStep` must divide
+ * the last index of BLADE_PROFILE, or the blade loses its tip.
+ */
+const KELP_DETAIL = {
+  full: { stipeSegments: 14, bladesPerMetre: 3, profileStep: 1, bladeWidth: 1, bladders: true },
+  light: { stipeSegments: 8, bladesPerMetre: 2, profileStep: 2, bladeWidth: 1.25, bladders: false },
+} as const;
 
 /** Collects every stipe, blade and bladder of the forest into one vertex buffer. */
 class KelpGeometryBuilder {
@@ -16,6 +27,11 @@ class KelpGeometryBuilder {
   private readonly sway: number[] = [];
   private readonly indices: number[] = [];
   private readonly color = new THREE.Color();
+  private readonly detail: (typeof KELP_DETAIL)[KelpDetail];
+
+  constructor(detail: KelpDetail) {
+    this.detail = KELP_DETAIL[detail];
+  }
 
   addStipe(base: THREE.Vector3, height: number, heading: number, sway: THREE.Vector3): void {
     const lean = 0.25 + Math.random() * 0.6;
@@ -29,16 +45,17 @@ class KelpGeometryBuilder {
       );
     };
 
+    const { stipeSegments, bladesPerMetre } = this.detail;
     const first = this.vertexCount;
     this.color.setHSL(0.12, 0.45, 0.2);
-    for (let i = 0; i <= STIPE_SEGMENTS; i++) {
-      const t = i / STIPE_SEGMENTS;
+    for (let i = 0; i <= stipeSegments; i++) {
+      const t = i / stipeSegments;
       const center = at(t);
       const radius = 0.024 * (1 - t * 0.6);
       for (let k = 0; k < STIPE_SIDES; k++) {
         const angle = (k / STIPE_SIDES) * Math.PI * 2;
         this.vertex(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius, 0, t, sway);
-        if (i === STIPE_SEGMENTS) continue;
+        if (i === stipeSegments) continue;
         const a = first + i * STIPE_SIDES + k;
         const b = first + i * STIPE_SIDES + ((k + 1) % STIPE_SIDES);
         this.indices.push(a, a + STIPE_SIDES, b, b, a + STIPE_SIDES, b + STIPE_SIDES);
@@ -46,7 +63,7 @@ class KelpGeometryBuilder {
     }
 
     // Blades spiral up the stipe, bare near the holdfast and crowded at the canopy.
-    const bladeCount = Math.round(height * 3);
+    const bladeCount = Math.round(height * bladesPerMetre);
     for (let i = 0; i < bladeCount; i++) {
       const t = 0.08 + 0.92 * Math.pow((i + Math.random() * 0.6) / bladeCount, 0.85);
       this.addBlade(at(Math.min(t, 1)), Math.min(t, 1), i * 2.4 + Math.random() * 0.8, sway);
@@ -55,7 +72,7 @@ class KelpGeometryBuilder {
 
   private addBlade(root: THREE.Vector3, t: number, heading: number, sway: THREE.Vector3): void {
     const length = (1.0 + Math.random() * 0.8) * (1 - t * 0.35);
-    const halfWidth = length * (0.05 + Math.random() * 0.025);
+    const halfWidth = length * (0.05 + Math.random() * 0.025) * this.detail.bladeWidth;
     const outX = Math.cos(heading);
     const outZ = Math.sin(heading);
     const rise = 0.55 + Math.random() * 0.5;
@@ -65,32 +82,15 @@ class KelpGeometryBuilder {
     const hue = 0.09 + Math.random() * 0.045;
     const light = 0.19 + Math.random() * 0.1;
 
-    // Gas bladder: an octahedron stretched along the blade's stalk.
-    const bladder = 0.045 + Math.random() * 0.02;
-    const cx = root.x + outX * 0.1;
-    const cy = root.y + 0.07;
-    const cz = root.z + outZ * 0.1;
-    this.color.setHSL(hue, 0.55, light + 0.08);
-    const b = this.vertexCount;
-    this.vertex(cx - outX * bladder * 1.8, cy - bladder, cz - outZ * bladder * 1.8, 0, t, sway);
-    this.vertex(cx + outX * bladder * 1.8, cy + bladder, cz + outZ * bladder * 1.8, 0, t, sway);
-    this.vertex(cx - outZ * bladder, cy, cz + outX * bladder, 0, t, sway);
-    this.vertex(cx, cy + bladder, cz, 0, t, sway);
-    this.vertex(cx + outZ * bladder, cy, cz - outX * bladder, 0, t, sway);
-    this.vertex(cx, cy - bladder, cz, 0, t, sway);
-    for (let k = 0; k < 4; k++) {
-      const p = b + 2 + k;
-      const q = b + 2 + ((k + 1) % 4);
-      this.indices.push(b, q, p, b + 1, p, q);
-    }
+    if (this.detail.bladders) this.addBladder(root, t, outX, outZ, hue, light, sway);
 
     const first = this.vertexCount;
-    const last = BLADE_PROFILE.length - 1;
+    const last = (BLADE_PROFILE.length - 1) / this.detail.profileStep;
     for (let i = 0; i <= last; i++) {
       const s = i / last;
       const reach = 0.12 + length * s * 0.85;
       const lift = 0.08 + length * (rise * s - droop * s * s);
-      const half = halfWidth * BLADE_PROFILE[i];
+      const half = halfWidth * BLADE_PROFILE[i * this.detail.profileStep];
       const twist = roll * (0.4 + s);
       for (let side = -1; side <= 1; side++) {
         // The edges are longer than the midrib, so they buckle into ruffles.
@@ -111,6 +111,35 @@ class KelpGeometryBuilder {
         const a = first + i * 3 + k;
         this.indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
       }
+    }
+  }
+
+  /** Gas bladder: an octahedron stretched along the blade's stalk. */
+  private addBladder(
+    root: THREE.Vector3,
+    t: number,
+    outX: number,
+    outZ: number,
+    hue: number,
+    light: number,
+    sway: THREE.Vector3
+  ): void {
+    const bladder = 0.045 + Math.random() * 0.02;
+    const cx = root.x + outX * 0.1;
+    const cy = root.y + 0.07;
+    const cz = root.z + outZ * 0.1;
+    this.color.setHSL(hue, 0.55, light + 0.08);
+    const b = this.vertexCount;
+    this.vertex(cx - outX * bladder * 1.8, cy - bladder, cz - outZ * bladder * 1.8, 0, t, sway);
+    this.vertex(cx + outX * bladder * 1.8, cy + bladder, cz + outZ * bladder * 1.8, 0, t, sway);
+    this.vertex(cx - outZ * bladder, cy, cz + outX * bladder, 0, t, sway);
+    this.vertex(cx, cy + bladder, cz, 0, t, sway);
+    this.vertex(cx + outZ * bladder, cy, cz - outX * bladder, 0, t, sway);
+    this.vertex(cx, cy - bladder, cz, 0, t, sway);
+    for (let k = 0; k < 4; k++) {
+      const p = b + 2 + k;
+      const q = b + 2 + ((k + 1) % 4);
+      this.indices.push(b, q, p, b + 1, p, q);
     }
   }
 
@@ -175,12 +204,12 @@ export class KelpForest {
   /** Sun strength, 1 = noon and 0 = night. */
   private readonly daylightUniform = { value: 1 };
 
-  constructor(scene: THREE.Scene, floorY: number, count: number = 70) {
+  constructor(scene: THREE.Scene, floorY: number, count: number = 70, detail: KelpDetail = 'full') {
     this.scene = scene;
-    this.createForest(floorY, count);
+    this.createForest(floorY, count, detail);
   }
 
-  private createForest(floorY: number, count: number): void {
+  private createForest(floorY: number, count: number, detail: KelpDetail): void {
     // Primary dense forest near origin + secondary patches near coral reefs
     const patches: Array<{ x: number; z: number; r: number }> = [
       { x: 0, z: 0, r: 32 },
@@ -191,7 +220,7 @@ export class KelpForest {
       patches.push({ x: reef.x + 6, z: reef.z - 4, r: reef.radius * 0.7 });
     }
 
-    const plants = new KelpGeometryBuilder();
+    const plants = new KelpGeometryBuilder(detail);
     const holdfastTransforms: THREE.Matrix4[] = [];
     const quaternion = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);

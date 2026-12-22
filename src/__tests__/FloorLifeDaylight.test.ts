@@ -46,3 +46,25 @@ describe('floor life at night', () => {
     materials.forEach((m, i) => expect(m.emissiveIntensity).toBeCloseTo(noon[i]))
   })
 })
+
+describe('kelp detail', () => {
+  const bladeGeometry = (detail: 'full' | 'light'): THREE.BufferGeometry => {
+    const scene = new THREE.Scene()
+    new KelpForest(scene, -30, 40, detail)
+    return (scene.getObjectByName('kelpBlades') as THREE.Mesh).geometry
+  }
+
+  it('draws the light forest with under a third of the triangles', () => {
+    const full = bladeGeometry('full')
+    const light = bladeGeometry('light')
+    expect(light.index!.count / full.index!.count).toBeLessThan(1 / 3)
+    expect(light.index!.count).toBeGreaterThan(0)
+  })
+
+  it('keeps every light vertex finite and every index in range', () => {
+    const light = bladeGeometry('light')
+    const { array, count } = light.attributes.position
+    expect(Array.from(array).every(Number.isFinite)).toBe(true)
+    expect(Array.from(light.index!.array).every((i) => i < count)).toBe(true)
+  })
+})
