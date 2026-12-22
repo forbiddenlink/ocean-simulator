@@ -228,10 +228,11 @@ export class OceanSimulator {
       // CINEMATIC DEEP — signature look: blue-green depth, strong contrast, distance
       // dissolving into navy, highlights reserved for shafts and caustics.
       'inky-cinematic': {
-        waterDensity: 1.0, shaftStrength: 1.2, mediumHex: 0x1a6a8c,
-        bloomIntensity: 0.75, bloomThreshold: 0.85, exposure: 1.0,
-        vignetteOffset: 0.25, vignetteDarkness: 0.6, chromaX: 0, chromaY: 0,
-        ambientIntensity: 0.15, sunIntensity: 2.4, hemiIntensity: 0.3, fillIntensity: 0.06,
+        waterDensity: 0.7, shaftStrength: 1.3, mediumHex: 0x1c7aa6,
+        bloomIntensity: 0.75, bloomThreshold: 0.85, exposure: 1.6,
+        vignetteOffset: 0.25, vignetteDarkness: 0.5, chromaX: 0, chromaY: 0,
+        // Pale sand bounces a lot of light back up, so fill is strong.
+        ambientIntensity: 0.6, sunIntensity: 2.4, hemiIntensity: 2.0, fillIntensity: 2.4,
         timeOfDay: 0.5,
       },
       // BIOLUMINESCENT — midnight dive: the sun is gone, so the medium scatters almost

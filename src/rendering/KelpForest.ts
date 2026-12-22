@@ -3,10 +3,164 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { sampleSandHeight } from './RealisticOceanFloor';
 import { CoralFormations } from './CoralFormations';
 
+/** Blade outline: half width as a share of the widest point, from bladder to tip. */
+const BLADE_PROFILE = [0.1, 0.55, 0.88, 1, 0.97, 0.84, 0.6, 0.32, 0];
+const STIPE_SIDES = 4;
+const STIPE_SEGMENTS = 14;
+
+/** Collects every stipe, blade and bladder of the forest into one vertex buffer. */
+class KelpGeometryBuilder {
+  private readonly positions: number[] = [];
+  private readonly uvs: number[] = [];
+  private readonly colors: number[] = [];
+  private readonly sway: number[] = [];
+  private readonly indices: number[] = [];
+  private readonly color = new THREE.Color();
+
+  addStipe(base: THREE.Vector3, height: number, heading: number, sway: THREE.Vector3): void {
+    const lean = 0.25 + Math.random() * 0.6;
+    const wobble = Math.random() * Math.PI * 2;
+    const at = (t: number): THREE.Vector3 => {
+      const out = lean * Math.sqrt(t);
+      return new THREE.Vector3(
+        base.x + Math.cos(heading) * out + Math.sin(t * 5 + wobble) * 0.3 * t,
+        base.y + t * height,
+        base.z + Math.sin(heading) * out + Math.cos(t * 4 + wobble) * 0.3 * t
+      );
+    };
+
+    const first = this.vertexCount;
+    this.color.setHSL(0.12, 0.45, 0.2);
+    for (let i = 0; i <= STIPE_SEGMENTS; i++) {
+      const t = i / STIPE_SEGMENTS;
+      const center = at(t);
+      const radius = 0.024 * (1 - t * 0.6);
+      for (let k = 0; k < STIPE_SIDES; k++) {
+        const angle = (k / STIPE_SIDES) * Math.PI * 2;
+        this.vertex(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius, 0, t, sway);
+        if (i === STIPE_SEGMENTS) continue;
+        const a = first + i * STIPE_SIDES + k;
+        const b = first + i * STIPE_SIDES + ((k + 1) % STIPE_SIDES);
+        this.indices.push(a, a + STIPE_SIDES, b, b, a + STIPE_SIDES, b + STIPE_SIDES);
+      }
+    }
+
+    // Blades spiral up the stipe, bare near the holdfast and crowded at the canopy.
+    const bladeCount = Math.round(height * 3);
+    for (let i = 0; i < bladeCount; i++) {
+      const t = 0.08 + 0.92 * Math.pow((i + Math.random() * 0.6) / bladeCount, 0.85);
+      this.addBlade(at(Math.min(t, 1)), Math.min(t, 1), i * 2.4 + Math.random() * 0.8, sway);
+    }
+  }
+
+  private addBlade(root: THREE.Vector3, t: number, heading: number, sway: THREE.Vector3): void {
+    const length = (1.0 + Math.random() * 0.8) * (1 - t * 0.35);
+    const halfWidth = length * (0.05 + Math.random() * 0.025);
+    const outX = Math.cos(heading);
+    const outZ = Math.sin(heading);
+    const rise = 0.55 + Math.random() * 0.5;
+    const droop = 0.9 + Math.random() * 1.1;
+    const roll = (Math.random() - 0.5) * 1.6;
+    const ruffle = Math.random() * Math.PI * 2;
+    const hue = 0.09 + Math.random() * 0.045;
+    const light = 0.19 + Math.random() * 0.1;
+
+    // Gas bladder: an octahedron stretched along the blade's stalk.
+    const bladder = 0.045 + Math.random() * 0.02;
+    const cx = root.x + outX * 0.1;
+    const cy = root.y + 0.07;
+    const cz = root.z + outZ * 0.1;
+    this.color.setHSL(hue, 0.55, light + 0.08);
+    const b = this.vertexCount;
+    this.vertex(cx - outX * bladder * 1.8, cy - bladder, cz - outZ * bladder * 1.8, 0, t, sway);
+    this.vertex(cx + outX * bladder * 1.8, cy + bladder, cz + outZ * bladder * 1.8, 0, t, sway);
+    this.vertex(cx - outZ * bladder, cy, cz + outX * bladder, 0, t, sway);
+    this.vertex(cx, cy + bladder, cz, 0, t, sway);
+    this.vertex(cx + outZ * bladder, cy, cz - outX * bladder, 0, t, sway);
+    this.vertex(cx, cy - bladder, cz, 0, t, sway);
+    for (let k = 0; k < 4; k++) {
+      const p = b + 2 + k;
+      const q = b + 2 + ((k + 1) % 4);
+      this.indices.push(b, q, p, b + 1, p, q);
+    }
+
+    const first = this.vertexCount;
+    const last = BLADE_PROFILE.length - 1;
+    for (let i = 0; i <= last; i++) {
+      const s = i / last;
+      const reach = 0.12 + length * s * 0.85;
+      const lift = 0.08 + length * (rise * s - droop * s * s);
+      const half = halfWidth * BLADE_PROFILE[i];
+      const twist = roll * (0.4 + s);
+      for (let side = -1; side <= 1; side++) {
+        // The edges are longer than the midrib, so they buckle into ruffles.
+        const buckle = side === 0 ? 0 : Math.sin(s * 15 + ruffle + side) * halfWidth * 0.45 * Math.sin(s * Math.PI);
+        const across = side * half * Math.cos(twist);
+        this.color.setHSL(hue, 0.6, light * (side === 0 ? 0.72 : 1) * (0.85 + 0.3 * s));
+        this.vertex(
+          root.x + outX * reach - outZ * across,
+          root.y + lift + side * half * Math.sin(twist) + buckle,
+          root.z + outZ * reach + outX * across,
+          s,
+          t,
+          sway
+        );
+      }
+      if (i === last) continue;
+      for (let k = 0; k < 2; k++) {
+        const a = first + i * 3 + k;
+        this.indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+      }
+    }
+  }
+
+  private get vertexCount(): number {
+    return this.positions.length / 3;
+  }
+
+  private vertex(x: number, y: number, z: number, along: number, t: number, sway: THREE.Vector3): void {
+    this.positions.push(x, y, z);
+    this.uvs.push(along, t);
+    this.colors.push(this.color.r, this.color.g, this.color.b);
+    this.sway.push(sway.x, sway.y, sway.z);
+  }
+
+  build(): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
+    geometry.setAttribute('aKelpSway', new THREE.Float32BufferAttribute(this.sway, 3));
+    geometry.setIndex(this.indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+}
+
+/** Root-like haptera that arch out from the plant and grip the sand. */
+function createHoldfastGeometry(): THREE.BufferGeometry {
+  const roots: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2 + Math.sin(i * 5.1) * 0.25;
+    const reach = 0.8 + 0.35 * Math.sin(i * 2.7);
+    const point = (out: number, y: number): THREE.Vector3 =>
+      new THREE.Vector3(Math.cos(angle) * out, y, Math.sin(angle) * out);
+    const curve = new THREE.CatmullRomCurve3([
+      point(0, 0.75), point(reach * 0.35, 0.5), point(reach * 0.75, 0.16), point(reach, -0.15),
+    ]);
+    roots.push(new THREE.TubeGeometry(curve, 5, 0.11, 5));
+  }
+  const merged = mergeGeometries(roots, false);
+  for (const root of roots) root.dispose();
+  return merged;
+}
+
 /**
  * Kelp forest with GPU vertex-shader sway.
  *
- * Every blade in the forest lives in ONE merged geometry drawn with ONE material. The
+ * Each plant is a few stipes (stems) carrying ruffled blades, each blade held up by a gas
+ * bladder. Every blade in the forest lives in ONE merged geometry drawn with ONE material. The
  * per-plant sway parameters that used to force a unique material — and therefore a unique
  * compiled shader program — per blade are now vertex attributes, so the whole forest is a
  * single draw call and a single program.
@@ -17,7 +171,6 @@ export class KelpForest {
 
   private bladeMesh?: THREE.Mesh;
   private holdfastMesh?: THREE.InstancedMesh;
-  private bladderMesh?: THREE.InstancedMesh;
   private readonly timeUniform = { value: 0 };
   /** Sun strength, 1 = noon and 0 = night. */
   private readonly daylightUniform = { value: 1 };
@@ -38,16 +191,10 @@ export class KelpForest {
       patches.push({ x: reef.x + 6, z: reef.z - 4, r: reef.radius * 0.7 });
     }
 
-    const bladeGeometries: THREE.BufferGeometry[] = [];
+    const plants = new KelpGeometryBuilder();
     const holdfastTransforms: THREE.Matrix4[] = [];
-    const bladderTransforms: THREE.Matrix4[] = [];
-
-    const plantMatrix = new THREE.Matrix4();
-    const frondMatrix = new THREE.Matrix4();
-    const localMatrix = new THREE.Matrix4();
     const quaternion = new THREE.Quaternion();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < count; i++) {
       const patch = patches[i % patches.length];
@@ -55,141 +202,43 @@ export class KelpForest {
       const d = Math.pow(Math.random(), 0.7) * patch.r;
       const x = patch.x + Math.cos(a) * d;
       const z = patch.z + Math.sin(a) * d;
-      const height = 5.5 + Math.random() * 7;
       const y = floorY + sampleSandHeight(x, z);
-
-      plantMatrix.makeTranslation(x, y, z);
-
-      const frondCount = 5 + Math.floor(Math.random() * 5);
+      const height = 8 + Math.random() * 9;
       const phase = Math.random() * Math.PI * 2;
       const swaySpeed = 0.35 + Math.random() * 0.35;
       const swayAmount = 0.45 + Math.random() * 0.4;
 
-      // Holdfast / root bulb
-      const holdfastRadius = 0.22 + Math.random() * 0.12;
+      const holdfastRadius = 0.4 + Math.random() * 0.25;
       holdfastTransforms.push(
         new THREE.Matrix4().compose(
-          position.set(x, y + 0.08, z),
-          quaternion.identity(),
-          scale.set(holdfastRadius * 1.2, holdfastRadius * 0.55, holdfastRadius * 1.2)
+          new THREE.Vector3(x, y, z),
+          quaternion.setFromAxisAngle(up, a),
+          new THREE.Vector3(holdfastRadius, holdfastRadius * 0.8, holdfastRadius)
         )
       );
 
-      for (let f = 0; f < frondCount; f++) {
-        frondMatrix.makeRotationY((f / frondCount) * Math.PI * 2);
-        localMatrix.copy(plantMatrix).multiply(frondMatrix);
-
-        const blade = this.createBladeGeometry(
-          height,
-          f / frondCount,
-          phase + f * 0.4,
-          swaySpeed,
-          swayAmount
+      const stipeCount = 4 + Math.floor(Math.random() * 4);
+      for (let f = 0; f < stipeCount; f++) {
+        plants.addStipe(
+          new THREE.Vector3(x, y, z),
+          height * (0.65 + Math.random() * 0.35),
+          (f / stipeCount) * Math.PI * 2 + a,
+          new THREE.Vector3(phase + f * 0.4, swaySpeed, swayAmount)
         );
-        blade.applyMatrix4(localMatrix);
-        bladeGeometries.push(blade);
-
-        // Occasional pneumatocyst (float bladder) mid-frond
-        if (Math.random() < 0.35) {
-          const bladderRadius = 0.08 + Math.random() * 0.05;
-          bladderTransforms.push(
-            new THREE.Matrix4().compose(
-              position.set(
-                x + Math.sin(f) * 0.15,
-                y + height * (0.35 + Math.random() * 0.4),
-                z + Math.cos(f) * 0.15
-              ),
-              quaternion.identity(),
-              scale.setScalar(bladderRadius)
-            )
-          );
-        }
       }
     }
 
-    this.buildBlades(bladeGeometries);
+    this.buildBlades(plants.build());
     this.buildHoldfasts(holdfastTransforms);
-    this.buildBladders(bladderTransforms);
   }
 
-  /**
-   * One blade, in plant-local space, carrying its own sway parameters as attributes so
-   * every blade can share a single material.
-   */
-  private createBladeGeometry(
-    height: number,
-    offset: number,
-    phase: number,
-    swaySpeed: number,
-    swayAmount: number
-  ): THREE.BufferGeometry {
-    const widthBase = 0.14 + Math.random() * 0.12;
-    const divisions = 28;
-
-    const points: THREE.Vector3[] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      const waviness = Math.sin(t * Math.PI * 3 + offset * Math.PI * 2) * 0.28;
-      points.push(new THREE.Vector3(waviness, t * height, 0));
-    }
-    const curve = new THREE.CatmullRomCurve3(points);
-
-    const vertices: number[] = [];
-    const normals: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    for (let i = 0; i <= divisions; i++) {
-      const t = i / divisions;
-      const point = curve.getPoint(t);
-      const width = widthBase * (1 - t * 0.55);
-      vertices.push(point.x - width / 2, point.y, point.z, point.x + width / 2, point.y, point.z);
-      normals.push(0, 0, 1, 0, 0, 1);
-      uvs.push(0, t, 1, t);
-      if (i < divisions) {
-        const base = i * 2;
-        indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-      }
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-
-    const vertexCount = geometry.attributes.position.count;
-    const sway = new Float32Array(vertexCount * 3);
-    for (let i = 0; i < vertexCount; i++) {
-      sway[i * 3] = phase;
-      sway[i * 3 + 1] = swaySpeed;
-      sway[i * 3 + 2] = swayAmount;
-    }
-    geometry.setAttribute('aKelpSway', new THREE.BufferAttribute(sway, 3));
-
-    return geometry;
-  }
-
-  private buildBlades(geometries: THREE.BufferGeometry[]): void {
-    if (geometries.length === 0) return;
-
-    const merged = mergeGeometries(geometries, false);
-    for (const geometry of geometries) geometry.dispose();
-    if (!merged) return;
-    merged.computeBoundingSphere();
-
-    const material = new THREE.MeshPhysicalMaterial({
-      color: 0x6f8a5c,
+  private buildBlades(geometry: THREE.BufferGeometry): void {
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
       side: THREE.DoubleSide,
-      roughness: 0.52,
+      roughness: 0.5,
       metalness: 0.0,
-      transparent: true,
-      opacity: 0.84,
-      emissive: new THREE.Color(0x6f8a5c).multiplyScalar(0.12),
-      emissiveIntensity: 1.0,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.4,
     });
 
     material.onBeforeCompile = (shader) => {
@@ -201,8 +250,10 @@ export class KelpForest {
         `#include <common>
 uniform float uKelpTime;
 attribute vec3 aKelpSway;
-varying float vKelpTip;`
+varying vec2 vKelp;
+varying vec3 vKelpPosition;`
       );
+      // uv.x runs along a blade, uv.y is how far up the plant the blade is attached.
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -210,34 +261,44 @@ varying float vKelpTip;`
   float kelpPhase = aKelpSway.x;
   float kelpSpeed = aKelpSway.y;
   float kelpAmount = aKelpSway.z;
-  vKelpTip = uv.y;
+  vKelp = uv;
+  vKelpPosition = position;
   float tip = uv.y * uv.y;
   float wave = sin(uKelpTime * kelpSpeed + kelpPhase + uv.y * 6.2831) * kelpAmount;
   float twist = cos(uKelpTime * kelpSpeed * 0.8 + kelpPhase) * 0.28;
   transformed.x += (wave + twist * 0.35) * tip;
   transformed.z += (twist + wave * 0.4) * tip;
+  // Each blade trails and flutters around its own attachment.
+  float flutter = uKelpTime * 1.1 + kelpPhase + uv.y * 47.0 - uv.x * 3.0;
+  transformed += vec3(sin(flutter), 0.6 * cos(flutter * 0.8), cos(flutter)) * uv.x * uv.x * 0.12;
 }`
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <common>',
         `#include <common>
 uniform float uKelpDaylight;
-varying float vKelpTip;`
+varying vec2 vKelp;
+varying vec3 vKelpPosition;`
       );
       shader.fragmentShader = shader.fragmentShader.replace(
-        'vec3 totalEmissiveRadiance = emissive;',
-        `vec3 totalEmissiveRadiance = emissive;
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
 {
-  float tip = pow(clamp(vKelpTip, 0.0, 1.0), 1.6);
-  totalEmissiveRadiance += diffuseColor.rgb * tip * 0.4;
-  // Both terms stand in for sunlight through the blades, so they fade with the sun.
+  // Wrinkles across the blade and mottling, faded out once they are smaller than a pixel.
+  float wrinkle = vKelp.x * 70.0 + 2.0 * sin(dot(vKelpPosition, vec3(23.0, 31.0, 27.0)));
+  float wrinkleKept = (1.0 - smoothstep(0.6, 2.5, fwidth(wrinkle))) * smoothstep(0.0, 0.1, vKelp.x);
+  float mottle = sin(vKelpPosition.x * 9.0) * sin(vKelpPosition.y * 7.0) * sin(vKelpPosition.z * 8.0);
+  diffuseColor.rgb *= 1.0 + 0.22 * sin(wrinkle) * wrinkleKept + 0.2 * mottle;
+  // Sunlight passing through the thin blades, stronger near the canopy. It fades with
+  // the sun.
+  totalEmissiveRadiance += diffuseColor.rgb * mix(0.12, 0.5, vKelp.y) * smoothstep(0.0, 0.25, vKelp.x);
   totalEmissiveRadiance *= mix(0.06, 1.0, uKelpDaylight);
 }`
       );
     };
     material.customProgramCacheKey = () => 'kelp-gpu-sway';
 
-    const mesh = new THREE.Mesh(merged, material);
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'kelpBlades';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -249,8 +310,8 @@ varying float vKelpTip;`
   private buildHoldfasts(transforms: THREE.Matrix4[]): void {
     if (transforms.length === 0) return;
     const mesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 10, 8),
-      new THREE.MeshPhysicalMaterial({ color: 0x4a3a28, roughness: 0.9, metalness: 0.0 }),
+      createHoldfastGeometry(),
+      new THREE.MeshStandardMaterial({ color: 0x6b5232, roughness: 0.9, metalness: 0.0 }),
       transforms.length
     );
     mesh.name = 'kelpHoldfasts';
@@ -259,25 +320,6 @@ varying float vKelpTip;`
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.holdfastMesh = mesh;
-    this.scene.add(mesh);
-  }
-
-  private buildBladders(transforms: THREE.Matrix4[]): void {
-    if (transforms.length === 0) return;
-    const mesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 8, 6),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x6a8a4a,
-        roughness: 0.4,
-        transparent: true,
-        opacity: 0.85,
-      }),
-      transforms.length
-    );
-    mesh.name = 'kelpBladders';
-    transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.instanceMatrix.needsUpdate = true;
-    this.bladderMesh = mesh;
     this.scene.add(mesh);
   }
 
@@ -292,7 +334,7 @@ varying float vKelpTip;`
   }
 
   public dispose(): void {
-    for (const mesh of [this.bladeMesh, this.holdfastMesh, this.bladderMesh]) {
+    for (const mesh of [this.bladeMesh, this.holdfastMesh]) {
       if (!mesh) continue;
       this.scene.remove(mesh);
       mesh.geometry.dispose();
@@ -302,6 +344,5 @@ varying float vKelpTip;`
     }
     this.bladeMesh = undefined;
     this.holdfastMesh = undefined;
-    this.bladderMesh = undefined;
   }
 }

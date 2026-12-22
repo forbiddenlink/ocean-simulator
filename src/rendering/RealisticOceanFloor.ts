@@ -233,24 +233,38 @@ export class RealisticOceanFloor {
     // Lit radiance only: the water (depth loss, distance haze) is applied once, in the
     // WaterMedium post pass, the same way as for every other surface.
     const material = new THREE.ShaderMaterial({
+      // Needed for the shadow maps: without shadows, everything on the sand looks afloat.
+      lights: true,
       uniforms: {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
         time: { value: 0 },
         lightDirection: { value: new THREE.Vector3(0.3, 1.0, 0.2).normalize() },
         sunIntensity: { value: 1.0 },
         causticIntensity: { value: 0.9 },
       },
       vertexShader: `
+        #include <common>
+        #include <shadowmap_pars_vertex>
         varying vec3 vWorldPos;
         varying vec3 vWorldNormal;
 
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
+          #include <beginnormal_vertex>
+          #include <defaultnormal_vertex>
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPos = worldPosition.xyz;
           vWorldNormal = normalize(mat3(modelMatrix) * normal);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+          #include <shadowmap_vertex>
         }
       `,
       fragmentShader: `
+        #include <common>
+        #include <packing>
+        #include <lights_pars_begin>
+        #include <shadowmap_pars_fragment>
+        #include <shadowmask_pars_fragment>
+
         uniform float time;
         uniform vec3 lightDirection;
         uniform float sunIntensity;
@@ -369,6 +383,8 @@ export class RealisticOceanFloor {
           float contrast = focus * mix(0.35, 1.0, patchy) * aa * causticIntensity;
           vec3 sunLight = vec3(1.0, 0.97, 0.9) * sunIntensity * 1.6;
           vec3 direct = sunLight * ndl * mix(vec3(1.0), 0.33 + c * 1.9, contrast);
+          // Waves scatter the sun, so an underwater shadow is never fully dark.
+          direct *= mix(0.22, 1.0, getShadowMask());
 
           // Sky light comes from above through the water; almost nothing from below.
           float up = n.y * 0.5 + 0.5;
@@ -449,7 +465,7 @@ export class RealisticOceanFloor {
       matrix.compose(position, quat, scale);
       mesh.setMatrixAt(i, matrix);
 
-      color.setHSL(0.08 + Math.random() * 0.06, 0.12, 0.26 + Math.random() * 0.14);
+      color.setHSL(0.08 + Math.random() * 0.06, 0.16, 0.42 + Math.random() * 0.18);
       mesh.setColorAt(i, color);
     }
     mesh.instanceMatrix.needsUpdate = true;

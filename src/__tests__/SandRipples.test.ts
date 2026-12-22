@@ -29,6 +29,12 @@ describe('sand ripples', () => {
       expect(shader).toMatch(/n = normalize\([^;]*rippleGrad/)
     })
 
+    it('receives the sun shadows, so what stands on the sand looks grounded', () => {
+      expect((floor.material as THREE.ShaderMaterial).lights).toBe(true)
+      expect(floor.receiveShadow).toBe(true)
+      expect(shader).toMatch(/direct \*= [^;]*getShadowMask\(\)/)
+    })
+
     it('fades the ripples out where they get smaller than a pixel', () => {
       expect(shader).toMatch(/fwidth\(ripplePhase\)/)
     })

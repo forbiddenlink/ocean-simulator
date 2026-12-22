@@ -244,6 +244,10 @@ export class FFTOcean {
       uniform float daylight;
       uniform sampler2D heightMap;
       uniform sampler2D displacementMap;
+      uniform sampler2D normalMap;
+      uniform sampler2D normalMapDetail;
+      uniform float detailOceanSize;
+      uniform float detailBlend;
       uniform float choppiness;
       uniform float fftResolution;
 
@@ -271,7 +275,7 @@ export class FFTOcean {
         sky += sunColor * pow(sunDot, 256.0) * sunIntensity * 2.4;
         sky += sunColor * pow(sunDot, 16.0) * 0.35 * sunIntensity;
         sky = mix(sky, vec3(0.7, 0.78, 0.9), pow(1.0 - abs(d.y), 4.0) * 0.25);
-        return sky * envMapIntensity;
+        return sky * envMapIntensity * 1.5;
       }
 
       float waveJacobian(vec2 uv) {
@@ -332,6 +336,110 @@ export class FFTOcean {
         return color * exp(-ABSORPTION_COEFF * depth);
       }
 
+      // Cubic B-spline over two-texel cells, read in four bilinear taps. The shortest waves in
+      // the maps are one texel wide and line up with the grid, so from below they read as
+      // bricks; this removes them, and the ripples below take their place.
+      vec3 sampleSmooth(sampler2D map, vec2 uv) {
+        vec2 size = vec2(textureSize(map, 0)) * 0.5;
+        vec2 st = uv * size - 0.5;
+        vec2 f = fract(st);
+        vec2 base = floor(st);
+        vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+        vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+        vec2 w3 = f * f * f / 6.0;
+        vec2 w2 = 1.0 - w0 - w1 - w3;
+        vec2 g0 = w0 + w1;
+        vec2 g1 = w2 + w3;
+        vec2 t0 = (base - 0.5 + w1 / g0) / size;
+        vec2 t1 = (base + 1.5 + w3 / g1) / size;
+        return (texture2D(map, t0).rgb * g0.x + texture2D(map, vec2(t1.x, t0.y)).rgb * g1.x) * g0.y
+             + (texture2D(map, vec2(t0.x, t1.y)).rgb * g0.x + texture2D(map, t1).rgb * g1.x) * g1.y;
+      }
+
+      // World-space surface slope (dh/dx, dh/dz). The plane's v axis runs along -z.
+      vec2 slopeFromMap(sampler2D map, vec2 uv) {
+        vec3 n = sampleSmooth(map, uv) * 2.0 - 1.0;
+        return vec2(-n.x, n.z) / max(n.y, 0.25);
+      }
+
+      // Unpolarized Fresnel reflectance for light leaving water into air.
+      float fresnelWaterToAir(float cosI) {
+        float eta = IOR_WATER / IOR_AIR;
+        float sin2T = eta * eta * (1.0 - cosI * cosI);
+        if (sin2T >= 1.0) return 1.0;
+        float cosT = sqrt(1.0 - sin2T);
+        float rs = (eta * cosI - cosT) / (eta * cosI + cosT);
+        float rp = (cosI - eta * cosT) / (cosI + eta * cosT);
+        return 0.5 * (rs * rs + rp * rp);
+      }
+
+      float skyHash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float skyNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
+                   mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
+      // Swell and chop from the wave maps, plus the ripples they are too coarse to hold. Each
+      // ripple train comes and goes in patches and bends with the swell, so the trains never
+      // settle into a lattice. Waves smaller than a pixel are dropped and returned as lost
+      // slope instead of aliasing.
+      vec2 surfaceSlope(vec2 uv, vec2 p, out float lostSlope) {
+        float footprint = max(length(dFdx(p)), length(dFdy(p)));
+        float detailKept = detailBlend * (1.0 - smoothstep(1.5, 6.0, footprint));
+        vec2 slope = slopeFromMap(normalMap, uv);
+        if (detailKept > 0.0) {
+          slope += slopeFromMap(normalMapDetail, vec2(p.x, -p.y) / max(detailOceanSize, 1.0)) * detailKept;
+        }
+
+        // Bent gently: a strong bend squeezes the crests into contour lines.
+        vec2 bent = p + (vec2(skyNoise(p * 0.11), skyNoise(p * 0.11 + 19.7)) - 0.5) * 3.0;
+        float lost = 0.0;
+        float wavelength = 6.5;
+        for (int i = 0; i < 11; i++) {
+          float n = float(i);
+          float angle = 0.6 + (fract(n * 0.618 + 0.3) - 0.5) * 4.4;
+          vec2 dir = vec2(cos(angle), sin(angle));
+          float k = 6.2831853 / wavelength;
+          float kept = 1.0 - smoothstep(0.2, 0.5, footprint / wavelength);
+          if (kept > 0.0) {
+            float patchy = skyNoise(p * 0.45 / wavelength + n * 7.31);
+            float wave = cos(dot(bent, dir) * k + time * sqrt(9.81 * k) + n * 1.7);
+            slope += dir * wave * 0.13 * patchy * patchy * kept;
+          }
+          lost += (1.0 - kept) * 0.0017;
+          wavelength *= 0.76;
+        }
+        lostSlope = sqrt(lost);
+        return slope;
+      }
+
+      // The sky seen through the window: broken cloud and a sun that the waves shatter.
+      vec3 skyFromBelow(vec3 dir, vec3 sun) {
+        float up = max(dir.y, 0.0);
+        vec3 sky = mix(vec3(0.50, 0.70, 0.84), vec3(0.16, 0.40, 0.72), sqrt(up));
+        vec2 q = dir.xz / (up + 0.22) * 1.5 + time * 0.004;
+        float cloud = skyNoise(q) * 0.55 + skyNoise(q * 2.3 + 7.1) * 0.28 + skyNoise(q * 5.1 + 3.4) * 0.17;
+        sky = mix(sky, vec3(0.92, 0.95, 0.97), smoothstep(0.48, 0.74, cloud) * 0.75);
+        float sunDot = max(dot(dir, sun), 0.0);
+        sky += sunColor * sunIntensity * (pow(sunDot, 900.0) * 14.0 + pow(sunDot, 60.0) * 1.1 + pow(sunDot, 8.0) * 0.22);
+        return sky * envMapIntensity;
+      }
+
+      // Light scattered back up by the water below, brighter toward the horizon and the sun.
+      vec3 waterColumn(vec3 dir, vec3 sun) {
+        float level = 1.0 - clamp(-dir.y, 0.0, 1.0);
+        vec3 water = mix(vec3(0.012, 0.055, 0.085), vec3(0.045, 0.17, 0.23), level * level);
+        return water * (1.0 + 0.6 * pow(max(dot(dir, normalize(vec3(sun.x, -0.2, sun.z))), 0.0), 4.0));
+      }
+
       void main() {
         vec3 N = normalize(vNormal);
         vec3 V = normalize(vViewDirection);
@@ -339,45 +447,32 @@ export class FFTOcean {
         vec3 H = normalize(V + L);
 
         if (!gl_FrontFacing) {
-          vec3 Nb = -N;
-          float cosViewAngle = max(dot(V, Nb), 0.0);
-          float criticalCos = 0.6614;
-          float ripple = sin(vWorldPosition.x * 3.0 + time * 1.5) * 0.028
-                       + sin(vWorldPosition.z * 4.0 + time * 1.2) * 0.02
-                       + vHeight * 0.012;
-          float windowEdge = smoothstep(criticalCos - 0.055 + ripple, criticalCos + 0.07 + ripple, cosViewAngle);
+          // Per-pixel world normal, pointing down into the water. The interpolated vertex
+          // normal is too coarse from below: it drew the mesh grid on the surface.
+          float lostSlope;
+          vec2 slope = surfaceSlope(vUv, vWorldPosition.xz, lostSlope);
+          vec3 Nb = normalize(vec3(slope.x, -1.0, slope.y));
+          float cosView = clamp(dot(V, Nb), 0.0, 1.0);
 
+          // Snell's window: the exact Fresnel term climbs to total reflection at 48.6 degrees.
+          // Averaging over the slopes a pixel cannot resolve keeps far waves from sparkling.
+          float reflectance = (fresnelWaterToAir(cosView)
+            + fresnelWaterToAir(clamp(cosView - lostSlope, 0.0, 1.0))
+            + fresnelWaterToAir(clamp(cosView + lostSlope, 0.0, 1.0))) / 3.0;
+
+          vec3 transmitted = vec3(0.0);
           vec3 refractedDir = refract(-V, Nb, IOR_WATER / IOR_AIR);
-          if (dot(refractedDir, refractedDir) < 0.001) refractedDir = mix(Nb, V, 0.3);
-          vec3 skyThroughWater = sampleSky(refractedDir) * (0.75 + 0.45 * cosViewAngle);
-          float sunDot = max(dot(normalize(V), normalize(L)), 0.0);
-          skyThroughWater += sunColor * pow(sunDot, 48.0) * sunIntensity * 4.0;
-          skyThroughWater += sunColor * pow(sunDot, 8.0) * 0.75;
+          if (dot(refractedDir, refractedDir) > 0.5) transmitted = skyFromBelow(refractedDir, L);
 
-          vec3 tirColor = vec3(0.03, 0.10, 0.16);
-          vec3 tirReflect = reflect(-V, Nb);
-          float tirReflection = pow(max(dot(tirReflect, L), 0.0), 10.0);
-          tirColor += sampleSky(tirReflect) * 0.12;
-          tirColor += vec3(0.06, 0.14, 0.18) * tirReflection;
-          float tirCaus = sin(vWorldPosition.x * 2.4 + time * 0.9) * sin(vWorldPosition.z * 2.1 - time * 0.7);
-          tirColor += vec3(0.04, 0.09, 0.08) * smoothstep(0.2, 0.85, tirCaus * 0.5 + 0.5);
-
-          vec3 belowColor = mix(tirColor, skyThroughWater, windowEdge);
-          float edgeRing = 1.0 - smoothstep(0.0, 0.045, abs(cosViewAngle - criticalCos - ripple));
-          belowColor += vec3(0.35, 0.55, 0.7) * edgeRing * 0.55;
-          float rimFresnel = pow(1.0 - cosViewAngle, 2.5) * 0.35;
-          belowColor += vec3(0.12, 0.22, 0.32) * rimFresnel;
-
-          float dist = length(vWorldPosition - cameraPosition);
-          float fogF = exp(-dist * 0.0018);
-          vec3 underwaterFog = vec3(0.035, 0.09, 0.16);
-          belowColor = mix(underwaterFog, belowColor, fogF);
+          // Outside the window the surface mirrors the water column under it.
+          vec3 mirrored = waterColumn(reflect(-V, Nb), L);
+          vec3 belowColor = mix(transmitted, mirrored, reflectance);
           // Every term above is skylight through or reflected under the surface, so it
           // fades with the sun like the water column below it. The floor stands in for
           // moonlight.
           belowColor *= mix(0.03, 1.0, daylight);
 
-          gl_FragColor = vec4(belowColor, 0.96);
+          gl_FragColor = vec4(belowColor, 1.0);
           return;
         }
 

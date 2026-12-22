@@ -8,7 +8,7 @@ function compiledFragment(material: THREE.Material): string {
   const shader = {
     uniforms: {} as Record<string, THREE.IUniform>,
     vertexShader: '#include <common>\n#include <begin_vertex>',
-    fragmentShader: '#include <common>\nvec3 totalEmissiveRadiance = emissive;',
+    fragmentShader: '#include <common>\nvec3 totalEmissiveRadiance = emissive;\n#include <emissivemap_fragment>',
   }
   material.onBeforeCompile(shader as never, undefined as never)
   return shader.fragmentShader

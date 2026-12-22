@@ -31,6 +31,17 @@ describe('FFTOcean daylight', () => {
     expect(underside).toMatch(/belowColor \*= [^;]*daylight/)
   })
 
+  it('shapes the window from below with the waves, not a drawn circle', () => {
+    // The window edge used to be a fixed ring with a sine grid over it, which showed as a
+    // hard circle and a dotted rim. The edge has to come from Fresnel at each wave.
+    const shader = oceanMaterial(ocean).fragmentShader
+    const start = shader.indexOf('if (!gl_FrontFacing)')
+    const underside = shader.slice(start, shader.indexOf('vec3 R = reflect(-V, N);', start))
+    expect(underside).toMatch(/surfaceSlope\(/)
+    expect(underside).toMatch(/fresnelWaterToAir\(/)
+    expect(shader).not.toMatch(/edgeRing/)
+  })
+
   describe('seen from above', () => {
     // From the surface the sea is 30 m deep. Real water that deep hides the floor, so the
     // top face is opaque; before, blending let the floor and fish show as if through glass.
