@@ -27,13 +27,14 @@ Realism comes first from how light moves through water, second from material res
 
 ## 3. Reference approach
 
-There are no concept images yet. Before slice 3, you (the owner) pick 6 to 8 reference photos or paintings and drop them in `docs/sunken-atlantis/refs/` with a one-line note on what to take from each. Suggested subjects:
+There is no concept art. Eight openly licensed reference photos are in [`refs/`](refs/README.md), each with a note on what to take from it and its author and licence. The owner can swap any of them before slice 3. They cover:
 
-- Shipwreck and ruin photography in 10 to 25 m depth with strong shafts.
-- Kelp forest photography looking up through the canopy.
-- Roman and Hellenistic marble: weathered columns, honed versus polished zones.
-- Verdigris bronze: Corinthian bronze, ship's rams, old astrolabes and orreries.
-- Coral growing over man-made objects.
+- A wreck in shallow water and soft light shafts.
+- A kelp forest looking up through the canopy.
+- Weathered marble columns.
+- Verdigris bronze with an engraved scale.
+- Coral growing over a man-made object.
+- The surface from below, and caustics on a pale bed.
 
 Match: the colour grading, the density of light shafts, the proportion of overgrowth to bare stone. Exceed: the sense of scale and the clarity of silhouettes at distance.
 
