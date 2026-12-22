@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.4](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.3...v1.3.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* realistic water surface from below, leafy kelp and grounded seabed ([#138](https://github.com/forbiddenlink/ocean-simulator/issues/138)) ([af14ab0](https://github.com/forbiddenlink/ocean-simulator/commit/af14ab00c23dbcab6d269b3f3622f9184e9cde0b))
+
+
+### Performance Improvements
+
+* **kelp:** give touch devices a lighter forest ([#142](https://github.com/forbiddenlink/ocean-simulator/issues/142)) ([d74d84e](https://github.com/forbiddenlink/ocean-simulator/commit/d74d84e828296acff01bb44a848d01899b70f0bd))
+
 ## [1.3.3](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.2...v1.3.3) (2026-12-16)
 
 
