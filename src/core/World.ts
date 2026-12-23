@@ -18,6 +18,8 @@ export interface OceanWorld extends ReturnType<typeof createWorld> {
   spatialGrid: SpatialHashGrid;
   /** Current time of day (0 = midnight, 0.5 = noon, 1.0 = midnight). Updated by RenderingEngine. */
   timeOfDay: number;
+  /** The visitor. Inactive during the scripted camera path. Speed is in m/s. */
+  swimmer: { x: number; y: number; z: number; speed: number; active: boolean };
 }
 
 /**
@@ -46,6 +48,8 @@ export function createOceanWorld(): OceanWorld {
 
   // Day/night cycle (updated by RenderingEngine from HDRIEnvironment)
   world.timeOfDay = 0.5; // Start at noon
+
+  world.swimmer = { x: 0, y: 0, z: 0, speed: 0, active: false };
 
   return world;
 }

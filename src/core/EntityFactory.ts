@@ -2,7 +2,7 @@ import { addEntity, addComponent } from 'bitecs';
 import type { OceanWorld } from './World';
 import { Position, Velocity, Acceleration, Rotation, Scale } from '../components/Transform';
 import { Health, Energy, Size, Species, CreatureType, SwimmingStyle } from '../components/Biology';
-import { FIRA, Vision, Memory, Wander, SchoolLeader } from '../components/Behavior';
+import { FIRA, Vision, Memory, Wander, SchoolLeader, SwimmerReaction } from '../components/Behavior';
 import { Mesh, Color, Animation, DepthZone } from '../components/Rendering';
 import { initializeBurstGlideParams } from '../systems/BiomechanicalAnimationSystem';
 import { seabedY } from '../rendering/RealisticOceanFloor';
@@ -166,6 +166,8 @@ export function createFish(
   SchoolLeader.isLeader[eid] = 0;
   SchoolLeader.leaderId[eid] = 0;
   SchoolLeader.homeRange[eid] = 0;
+  SwimmerReaction.alarm[eid] = 0;
+  SwimmerReaction.curiosity[eid] = 0;
 
   addComponent(world, eid, DepthZone);
   DepthZone.depthMeters[eid] = Math.abs(y);

@@ -6,6 +6,7 @@ import { FIRA, SchoolLeader } from '../components/Behavior';
 import type { OceanWorld } from '../core/World';
 import { BiomechanicalAnimationState } from './BiomechanicalAnimationSystem';
 import { pushOutOfHeroRocks } from '../rendering/heroReefLayout';
+import { reactToSwimmer, swimmerFocus } from './SwimmerReaction';
 import { seabedY } from '../rendering/RealisticOceanFloor';
 
 const _swimmer = new THREE.Vector3();
@@ -21,15 +22,17 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
   const dt = world.time.delta; // Already in seconds from updateWorldTime
   
   for (const eid of entities) {
-    // Apply acceleration to velocity
-    Velocity.x[eid] += Acceleration.x[eid] * dt;
-    Velocity.y[eid] += Acceleration.y[eid] * dt;
-    Velocity.z[eid] += Acceleration.z[eid] * dt;
+    // Apply acceleration to velocity. An animal attending to the swimmer mostly ignores its school.
+    const focus = swimmerFocus(eid);
+    const schooling = (1 - 0.8 * focus) * dt;
+    Velocity.x[eid] += Acceleration.x[eid] * schooling;
+    Velocity.y[eid] += Acceleration.y[eid] * schooling;
+    Velocity.z[eid] += Acceleration.z[eid] * schooling;
     
     // Apply burst-and-glide thrust modulation (only for entities with initialized burst-glide)
     // Reef residents hover around their patch; the boost would overpower the turn back home.
     const resident = SchoolLeader.homeRange[eid] > 0;
-    if (!resident && BiomechanicalAnimationState.burstDuration[eid] > 0) {
+    if (!resident && focus < 0.05 && BiomechanicalAnimationState.burstDuration[eid] > 0) {
       const burstGlideMultiplier = getBurstGlideThrust(eid);
       Velocity.x[eid] *= (1.0 + burstGlideMultiplier * 0.1);
       Velocity.y[eid] *= (1.0 + burstGlideMultiplier * 0.1);
@@ -139,7 +142,8 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
     // Add buoyancy force - skip for bottom dwellers (already handled above)
     if (cType < 6 || cType > 8) {
       applyBuoyancy(eid, dt);
-      steerHome(eid, dt);
+      steerHome(eid, dt * (1 - focus));
+      reactToSwimmer(world, eid, dt);
     }
 
     // Re-clamp velocity after buoyancy/pulse modifications to maintain physics constraints

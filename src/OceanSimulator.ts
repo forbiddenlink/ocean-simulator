@@ -646,6 +646,13 @@ export class OceanSimulator {
     // Update camera (always runs even when paused)
     this.cameraController.update(this.world.time.delta);
 
+    const { swimmer } = this.world;
+    swimmer.x = this.renderEngine.camera.position.x;
+    swimmer.y = this.renderEngine.camera.position.y;
+    swimmer.z = this.renderEngine.camera.position.z;
+    swimmer.speed = this.cameraController.getSpeed();
+    swimmer.active = !this.cameraController.isCinematic();
+
     // Sync camera position to debug GUI display
     this.debugParams.cameraX = Math.round(this.renderEngine.camera.position.x * 100) / 100;
     this.debugParams.cameraY = Math.round(this.renderEngine.camera.position.y * 100) / 100;

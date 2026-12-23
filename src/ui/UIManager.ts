@@ -4,7 +4,7 @@ import { formatHudCount, getHudTotalState } from './hudState';
 
 const SWIM_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e']);
 
-const SWIM_HELP = `<span class="for-keys">Drag to look. W A S D to swim. E and Q to go up and down.</span><span class="for-touch">Drag to look. Two fingers to swim.</span>`;
+const SWIM_HELP = `<span class="for-keys">Drag to look. W A S D to swim, Shift to rush. E and Q to go up and down.</span><span class="for-touch">Drag to look. Two fingers to swim.</span>`;
 
 /**
  * UI Manager for ocean simulator
