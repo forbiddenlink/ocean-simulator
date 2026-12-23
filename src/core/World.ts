@@ -22,6 +22,8 @@ export interface OceanWorld extends ReturnType<typeof createWorld> {
   swimmer: { x: number; y: number; z: number; speed: number; active: boolean };
   /** Level direction the visitor is looking in, as a unit vector. */
   swimmerFacing: { x: number; z: number };
+  /** Places where an animal broke the surface this frame. The renderer empties it. Strength is 0 to 1. */
+  splashes: { x: number; z: number; strength: number }[];
 }
 
 /**
@@ -53,6 +55,7 @@ export function createOceanWorld(): OceanWorld {
 
   world.swimmer = { x: 0, y: 0, z: 0, speed: 0, active: false };
   world.swimmerFacing = { x: 0, z: -1 };
+  world.splashes = [];
 
   return world;
 }
