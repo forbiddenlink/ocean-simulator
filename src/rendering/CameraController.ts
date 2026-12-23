@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createKeyframeTiming } from './cinematicTiming';
 import { pushOutOfHeroRocks } from './heroReefLayout';
 import { seabedY } from './RealisticOceanFloor';
+import { glideDuration, glideMidpoint, type Viewpoint } from './viewpoints';
 
 /** Half-width of the area the camera can swim in. */
 const SWIM_BOUND = 60.0;
@@ -80,7 +81,7 @@ export function touchSwimAxis(dx: number, dy: number): { forward: number; strafe
 }
 
 /** Touches that start on a HUD panel or the debug GUI belong to the UI, not the camera. */
-function isUiTarget(target: EventTarget | null): boolean {
+export function isUiTarget(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('#ocean-ui, .lil-gui') !== null;
 }
 
@@ -290,7 +291,33 @@ export class CameraController {
     const dir = this._look;
     this.camera.getWorldDirection(dir);
     this.yaw = Math.atan2(dir.x, dir.z);
-    this.pitch = Math.asin(-Math.max(-1, Math.min(1, -dir.y)));
+    this.pitch = Math.asin(Math.max(-1, Math.min(1, -dir.y)));
+  }
+
+  /** Swim the camera from where it is to a view, over any rock in between. */
+  public glideTo(view: Viewpoint): void {
+    const from = this.camera.position.toArray();
+    this.camera.getWorldDirection(this._look).add(this.camera.position);
+    const mid = glideMidpoint(from, view.pos);
+    const duration = glideDuration(from, view.pos);
+    const look: [number, number, number] = [
+      mid[0] + view.look[0] - view.pos[0],
+      mid[1] + view.look[1] - view.pos[1],
+      mid[2] + view.look[2] - view.pos[2],
+    ];
+    this.playCinematic(
+      [{ pos: from, look: this._look.toArray() }, { pos: mid, look }, view],
+      duration,
+      false,
+      [0, duration / 2, duration]
+    );
+  }
+
+  /** Put the camera at a view at once. */
+  public jumpTo(view: Viewpoint): void {
+    this.camera.position.set(...view.pos);
+    this.camera.lookAt(...view.look);
+    this.stopCinematic();
   }
 
   /** Swimming speed in m/s. */
@@ -312,7 +339,6 @@ export class CameraController {
           t = this.cinematicElapsed / this.cinematicDuration;
         } else {
           t = 1;
-          this.cinematicActive = false;
         }
       }
       // Gentle ease-in-out across the whole path so start/stop are soft.
@@ -330,6 +356,8 @@ export class CameraController {
           .add(this.camera.position);
       }
       this.camera.lookAt(this._look);
+      // The end of the path hands control back facing the same way.
+      if (t === 1 && !this.cinematicLoop) this.stopCinematic();
       return;
     }
 

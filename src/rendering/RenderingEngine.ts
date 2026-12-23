@@ -699,6 +699,11 @@ export class RenderingEngine {
   /**
    * Get the HDRI environment (for external access to sun direction, etc.)
    */
+  /** The ambient reef animals that are not simulated entities. */
+  public getReefAnimals(): readonly THREE.Object3D[] {
+    return this.extraOceanLife?.group.children ?? [];
+  }
+
   public getHDRIEnvironment(): HDRIEnvironment | undefined {
     return this.hdriEnvironment;
   }

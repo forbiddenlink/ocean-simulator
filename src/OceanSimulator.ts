@@ -1,5 +1,6 @@
 import { pipe, getAllEntities, query } from 'bitecs';
 import * as THREE from 'three';
+import { CreatureGuide } from './creatures/CreatureGuide';
 import type { CreatureModel } from './creatures/CreatureModelLoader';
 import { createOceanWorld, updateWorldTime } from './core/World';
 import type { OceanWorld } from './core/World';
@@ -8,6 +9,7 @@ import * as EntityFactory from './core/EntityFactory';
 import { RenderingEngine } from './rendering/RenderingEngine';
 import { BatchedMeshPool, createBatchedRenderSystem } from './rendering/BatchedMeshPool';
 import { CameraController } from './rendering/CameraController';
+import { REEF_VIEW, VIEWPOINTS } from './rendering/viewpoints';
 import { Position, Scale, Velocity } from './components/Transform';
 import { enhancedMovementSystem } from './systems/EnhancedMovementSystem';
 import { firaSystem } from './systems/FIRASystem';
@@ -18,6 +20,7 @@ import { createBiomechanicalAnimationSystem } from './systems/BiomechanicalAnima
 import { OceanSound } from './audio/OceanSound';
 import { UIManager } from './ui/UIManager';
 import { shouldRefreshStats } from './ui/hudState';
+import { onWaterTap } from './ui/tapInput';
 import { canvasToPngBlob, deliverPhoto } from './ui/photoCapture';
 import { Species } from './components/Biology';
 import { Color } from './components/Rendering';
@@ -39,6 +42,10 @@ export class OceanSimulator {
   private uiManager: UIManager;
   private cameraController: CameraController;
   private sound = new OceanSound();
+  private creatureGuide: CreatureGuide;
+  private stopWaterTaps: () => void;
+  /** Index into VIEWPOINTS. The intro ends at the first. */
+  private viewIndex = 0;
   private pipeline: (world: OceanWorld) => OceanWorld;
   private animationFrameId: number | null = null;
   private huntingSystem: ReturnType<typeof createHuntingSystem>;
@@ -94,6 +101,7 @@ export class OceanSimulator {
     this.uiManager.onLookToggle(() => this.toggleLookPreset());
     this.uiManager.onIntroReplay(() => this.replayIntro());
     this.uiManager.onSoundToggle(() => this.sound.toggle());
+    this.uiManager.onNextView(() => this.nextView());
     this.uiManager.onCapture(() => void this.capturePhoto());
     
     // Setup ocean controls
@@ -101,6 +109,13 @@ export class OceanSimulator {
     this.renderEngine = new RenderingEngine(canvas);
     this.meshPool = new BatchedMeshPool(this.renderEngine);
     this.cameraController = new CameraController(this.renderEngine.camera);
+    this.creatureGuide = new CreatureGuide(
+      this.world,
+      this.renderEngine.camera,
+      () => this.renderEngine.getReefAnimals(),
+      this.uiManager
+    );
+    this.stopWaterTaps = onWaterTap((x, y) => this.creatureGuide.select(x, y));
 
     // Create ecosystem systems
     this.huntingSystem = createHuntingSystem(this.world);
@@ -162,23 +177,33 @@ export class OceanSimulator {
     { pos: [10, -5, 28], look: [4, -15, -4] },   // descending toward the shafts
     { pos: [-4, -15, 22], look: [2, -25, -8] },  // gliding down toward the reef
     { pos: [2.5, -24, 13], look: [1, -28, -12] }, // levelling out over the sand channel
-    { pos: [0, -28.2, 6], look: [0.4, -27.6, -22] }, // settle low between the coral banks, facing the arch
+    REEF_VIEW, // settle low between the coral banks, facing the arch
   ];
 
   /** Start the intro flythrough (skipped for reduced-motion users, who get the end pose). */
   private startIntro(): void {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      const end = this.introKeyframes[this.introKeyframes.length - 1];
-      this.renderEngine.camera.position.set(...end.pos);
-      this.renderEngine.camera.lookAt(...end.look);
+    if (this.prefersReducedMotion()) {
+      this.cameraController.jumpTo(REEF_VIEW);
       return;
     }
     this.cameraController.playCinematic(this.introKeyframes, 15, false);
   }
 
+  private prefersReducedMotion(): boolean {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  }
+
+  /** Go to the next composed view. A paused scene has no time to swim in, so it cuts. */
+  public nextView(): void {
+    this.viewIndex = (this.viewIndex + 1) % VIEWPOINTS.length;
+    const view = VIEWPOINTS[this.viewIndex];
+    if (this.isPaused || this.prefersReducedMotion()) this.cameraController.jumpTo(view);
+    else this.cameraController.glideTo(view);
+  }
+
   /** Replay the intro flythrough on demand (HUD button). */
   public replayIntro(): void {
+    this.viewIndex = 0;
     this.cameraController.playCinematic(this.introKeyframes, 15, false);
   }
 
@@ -677,6 +702,8 @@ export class OceanSimulator {
       this.pipeline(this.world);
     }
 
+    this.creatureGuide.update();
+
     // Update rendering (always runs)
     this.renderEngine.update(this.world.time.delta);
 
@@ -711,6 +738,7 @@ export class OceanSimulator {
     this.stop();
     this.meshPool.dispose();
     this.cameraController.dispose();
+    this.stopWaterTaps();
     this.renderEngine.dispose();
     this.uiManager.dispose();
     this.sound.dispose();
