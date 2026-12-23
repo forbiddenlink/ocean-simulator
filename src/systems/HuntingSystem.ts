@@ -231,6 +231,8 @@ export function createHuntingSystem(_world: OceanWorld) {
       // Skip if already a predator or dead
       if (CreatureType.isPredator[preyEid] === 1) continue;
       if (Health.current[preyEid] <= 0) continue;
+      // Reef residents shelter among the coral instead of bolting into open water.
+      if (SchoolLeader.homeRange[preyEid] > 0) continue;
       
       const preyPos = tempVec3.set(
         Position.x[preyEid],

@@ -133,6 +133,8 @@ export class ExtraOceanLife {
         child.position.y = (child.userData.baseY as number) + Math.sin(t * 0.8) * 0.15;
         child.rotation.z = Math.sin(t * 0.5) * 0.08;
       } else if (child.userData.kind === 'angler') {
+        // Deep-sea fish: they only come up this shallow in the dark.
+        child.visible = this.daylight.value < 0.35;
         // Hover + drift, and pulse the lure so it throbs like real biolume.
         const t = elapsed + (child.userData.phase as number);
         child.position.y = (child.userData.baseY as number) + Math.sin(t * 0.5) * 0.5;

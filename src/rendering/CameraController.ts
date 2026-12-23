@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createKeyframeTiming } from './cinematicTiming';
+import { pushOutOfHeroRocks } from './heroReefLayout';
 import { seabedY } from './RealisticOceanFloor';
 
 /** Half-width of the area the camera can swim in. */
@@ -360,6 +361,7 @@ export class CameraController {
       this._velocity.normalize().multiplyScalar(this.moveSpeed * deltaTime * throttle);
       this.camera.position.add(this._velocity);
 
+      pushOutOfHeroRocks(this.camera.position, 0.8);
       clampToSwimVolume(this.camera.position);
     }
 

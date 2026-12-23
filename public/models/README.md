@@ -21,7 +21,8 @@ The raw downloads are kept outside the repo. A headless Blender script prepares 
 1. Drop the colour-calibration card that ffish.asia scans include.
 2. Bake skinned meshes in rest pose (the dolphin uses animation frame 0).
 3. Join meshes, turn the nose to -X with the back up, centre, and scale to unit length.
-4. Weld scan seams, decimate to a triangle budget (8k to 24k), shrink textures to 1024
+4. Weld scan seams, decimate to a triangle budget (8k to 24k; reef props about
+   4k, because the reef draws hundreds of them), shrink textures to 1024
    or 2048 px, and export GLB with JPEG textures.
 
 ## How the app uses them

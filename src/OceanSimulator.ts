@@ -18,6 +18,8 @@ import { createBiomechanicalAnimationSystem } from './systems/BiomechanicalAnima
 import { UIManager } from './ui/UIManager';
 import { shouldRefreshStats } from './ui/hudState';
 import { canvasToPngBlob, deliverPhoto } from './ui/photoCapture';
+import { Species } from './components/Biology';
+import { Color } from './components/Rendering';
 import { FIRA, SchoolLeader } from './components/Behavior';
 import GUI from 'lil-gui';
 
@@ -155,9 +157,9 @@ export class OceanSimulator {
   }> = [
     { pos: [0, -1.5, 42], look: [2, -12, 6] },   // just under the surface, far back
     { pos: [10, -5, 28], look: [4, -15, -4] },   // descending toward the shafts
-    { pos: [-4, -11, 16], look: [3, -18, -12] }, // gliding down past silhouettes
-    { pos: [3, -10, 7], look: [7, -16, -16] },   // banking into the reef + god rays
-    { pos: [0, -9, 2], look: [0, -12, -22] },    // settle to an explorable forward view
+    { pos: [-4, -15, 22], look: [2, -25, -8] },  // gliding down toward the reef
+    { pos: [2.5, -24, 13], look: [1, -28, -12] }, // levelling out over the sand channel
+    { pos: [0, -28.2, 6], look: [0.4, -27.6, -22] }, // settle low between the coral banks, facing the arch
   ];
 
   /** Start the intro flythrough (skipped for reduced-motion users, who get the end pose). */
@@ -232,7 +234,7 @@ export class OceanSimulator {
         bloomIntensity: 0.75, bloomThreshold: 0.85, exposure: 1.6,
         vignetteOffset: 0.25, vignetteDarkness: 0.5, chromaX: 0, chromaY: 0,
         // Pale sand bounces a lot of light back up, so fill is strong.
-        ambientIntensity: 0.6, sunIntensity: 2.4, hemiIntensity: 2.0, fillIntensity: 2.4,
+        ambientIntensity: 1.1, sunIntensity: 2.4, hemiIntensity: 3.6, fillIntensity: 3.0,
         timeOfDay: 0.5,
       },
       // BIOLUMINESCENT — midnight dive: the sun is gone, so the medium scatters almost
@@ -396,6 +398,11 @@ export class OceanSimulator {
     this.spawnFishSchool(52, -16, 20, 30, 5.5, 0.55);
     this.spawnFishSchool(48, -7, -12, -32, 5.5, 0.55);
 
+    // === REEF SCHOOLS — bright, single-colour shoals over the opening coral banks ===
+    this.spawnFishSchool(70, -26.6, 2.5, -9, 2.6, 0.55, 0xff7a1a, true);
+    this.spawnFishSchool(45, -27, -3, -5, 2.2, 0.5, 0xffd21f, true);
+    this.spawnFishSchool(40, -24.5, -1, -18, 3.0, 0.7, 0x3f8cff, true);
+
     // === MEDIUM SCHOOLS — tuna, mackerel, jacks ===
     this.spawnFishSchool(36, -13, 9, -9, 6.0, 1.0);
     this.spawnFishSchool(30, -15, -16, 18, 5.5, 1.0);
@@ -469,6 +476,12 @@ export class OceanSimulator {
       createTurtle(this.world, x, y, z, turtleSpecies[Math.floor(Math.random() * 3)]);
     }
 
+    // One green turtle cruising up the channel toward the opening camera.
+    const greeter = createTurtle(this.world, -3.5, -23.5, -19, 'green');
+    Species.depthPreference[greeter] = -23.5;
+    Velocity.x[greeter] = 0.15;
+    Velocity.z[greeter] = 0.5;
+
     // === WHALES — rare giants in far distance ===
     createWhale(this.world, 55, -17, -55, 'humpback');
     createWhale(this.world, -60, -21, 50, 'blue');
@@ -536,9 +549,12 @@ export class OceanSimulator {
     centerX: number, 
     centerZ: number, 
     radius: number,
-    sizeScale: number = 1.0
+    sizeScale: number = 1.0,
+    tint?: number,
+    resident = false
   ): void {
     const schoolId = this.nextSchoolId++;
+    const color = tint === undefined ? undefined : new THREE.Color(tint);
     let leaderId = 0;
 
     for (let i = 0; i < count; i++) {
@@ -558,8 +574,20 @@ export class OceanSimulator {
       Scale.y[eid] *= sizeScale * sizeVariation;
       Scale.z[eid] *= sizeScale * sizeVariation;
 
+      // A shoal is one species, so its fish share a colour.
+      if (color) {
+        Color.r[eid] = color.r;
+        Color.g[eid] = color.g;
+        Color.b[eid] = color.b;
+      }
+
       // === School leader assignment ===
       SchoolLeader.schoolId[eid] = schoolId;
+      if (resident) {
+        SchoolLeader.homeX[eid] = centerX;
+        SchoolLeader.homeZ[eid] = centerZ;
+        SchoolLeader.homeRange[eid] = radius;
+      }
       if (i === 0) {
         // First fish is the leader: more wander, less cohesion
         SchoolLeader.isLeader[eid] = 1;

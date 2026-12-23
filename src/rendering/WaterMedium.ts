@@ -20,8 +20,11 @@ import { BlendFunction, BloomEffect, Effect, EffectAttribute } from 'postprocess
 export const WATER = {
   /** Beam extinction for the view ray (1/m). Horizontal visibility ~60 m in green. */
   extinction: new THREE.Vector3(0.09, 0.04, 0.032),
-  /** Diffuse downwelling attenuation for sunlight going down (1/m). */
-  downwelling: new THREE.Vector3(0.07, 0.027, 0.021),
+  /**
+   * Diffuse downwelling attenuation for sunlight going down (1/m). About half the measured
+   * value for clear water, so the reef 28 m down keeps its reds and yellows.
+   */
+  downwelling: new THREE.Vector3(0.036, 0.015, 0.012),
   /** Radiance of an infinitely deep column of sunlit water just under the surface. */
   mediumColor: new THREE.Color(0.16, 0.56, 0.78),
   /** Colour of the focused light inside shafts. */

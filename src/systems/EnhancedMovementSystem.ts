@@ -1,11 +1,14 @@
 import { query } from 'bitecs';
 import * as THREE from 'three';
 import { Position, Velocity, Acceleration } from '../components/Transform';
-import { CreatureType } from '../components/Biology';
-import { FIRA } from '../components/Behavior';
+import { CreatureType, Species } from '../components/Biology';
+import { FIRA, SchoolLeader } from '../components/Behavior';
 import type { OceanWorld } from '../core/World';
 import { BiomechanicalAnimationState } from './BiomechanicalAnimationSystem';
+import { pushOutOfHeroRocks } from '../rendering/heroReefLayout';
 import { seabedY } from '../rendering/RealisticOceanFloor';
+
+const _swimmer = new THREE.Vector3();
 
 // Module-scope temp vector to avoid allocations in hot path
 const _thrustDirection = new THREE.Vector3();
@@ -24,7 +27,9 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
     Velocity.z[eid] += Acceleration.z[eid] * dt;
     
     // Apply burst-and-glide thrust modulation (only for entities with initialized burst-glide)
-    if (BiomechanicalAnimationState.burstDuration[eid] > 0) {
+    // Reef residents hover around their patch; the boost would overpower the turn back home.
+    const resident = SchoolLeader.homeRange[eid] > 0;
+    if (!resident && BiomechanicalAnimationState.burstDuration[eid] > 0) {
       const burstGlideMultiplier = getBurstGlideThrust(eid);
       Velocity.x[eid] *= (1.0 + burstGlideMultiplier * 0.1);
       Velocity.y[eid] *= (1.0 + burstGlideMultiplier * 0.1);
@@ -134,6 +139,7 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
     // Add buoyancy force - skip for bottom dwellers (already handled above)
     if (cType < 6 || cType > 8) {
       applyBuoyancy(eid, dt);
+      steerHome(eid, dt);
     }
 
     // Re-clamp velocity after buoyancy/pulse modifications to maintain physics constraints
@@ -156,6 +162,7 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
     Position.x[eid] += Velocity.x[eid] * dt;
     Position.y[eid] += Velocity.y[eid] * dt;
     Position.z[eid] += Velocity.z[eid] * dt;
+    if (cType < 6 || cType === 9) keepOutOfReef(eid);
     
     // Reset acceleration (forces recalculated each frame)
     Acceleration.x[eid] = 0;
@@ -182,6 +189,48 @@ function getBurstGlideThrust(eid: number): number {
   }
 }
 
+/** The swim area's seabed stays below this, so swimmers above it skip the floor check. */
+const FLOOR_CHECK_Y = -22;
+const FLOOR_CLEARANCE = 0.6;
+
+/** Keep a swimmer above the sand, and slide it off any opening-reef rock it has entered. */
+function keepOutOfReef(eid: number): void {
+  if (Position.y[eid] < FLOOR_CHECK_Y) {
+    const lowest = seabedY(Position.x[eid], Position.z[eid]) + FLOOR_CLEARANCE;
+    if (Position.y[eid] < lowest) {
+      Position.y[eid] = lowest;
+      Velocity.y[eid] = Math.max(0, Velocity.y[eid]);
+    }
+  }
+  _swimmer.x = Position.x[eid];
+  _swimmer.y = Position.y[eid];
+  _swimmer.z = Position.z[eid];
+  if (!pushOutOfHeroRocks(_swimmer, 0.5)) return;
+  Position.x[eid] = _swimmer.x;
+  Position.y[eid] = _swimmer.y;
+  Position.z[eid] = _swimmer.z;
+}
+
+/** Turns a resident fish back once it strays past its patch of reef, harder the further it goes. */
+function steerHome(eid: number, dt: number): void {
+  const range = SchoolLeader.homeRange[eid];
+  if (!(range > 0)) return;
+  // Flocking and drag settle a small school onto the sand, so hold each fish near its own depth.
+  const rise = Species.depthPreference[eid] - Position.y[eid];
+  const climb = Math.max(-1.5, Math.min(1.5, rise));
+  Velocity.y[eid] += (climb - Velocity.y[eid]) * Math.min(1, 3 * dt);
+  const dx = SchoolLeader.homeX[eid] - Position.x[eid];
+  const dz = SchoolLeader.homeZ[eid] - Position.z[eid];
+  const distance = Math.hypot(dx, dz);
+  if (distance <= range) return;
+  // Steer toward a homeward velocity rather than adding a constant pull, which would overshoot
+  // and swing the fish around its home in ever wider loops.
+  const homeward = Math.min(distance - range, 3);
+  const turn = Math.min(1, 1.5 * dt);
+  Velocity.x[eid] += ((dx / distance) * homeward - Velocity.x[eid]) * turn;
+  Velocity.z[eid] += ((dz / distance) * homeward - Velocity.z[eid]) * turn;
+}
+
 /**
  * Apply buoyancy to simulate fish returning to preferred depth
  */
@@ -198,8 +247,11 @@ function applyBuoyancy(eid: number, dt: number): void {
     9: 15.0,  // whale - deep
   };
   const cType = CreatureType.type[eid];
-  const preferredDepth = depthByType[cType] ?? 10.0;
-  const neutralBuoyancyZone = 8.0; // meters tolerance
+  // Fish and turtles with a depth of their own keep to it, so reef life stays on the reef.
+  const ownDepth = cType === 0 || cType === 5 ? -(Species.depthPreference[eid] ?? 0) : 0;
+  const preferredDepth = ownDepth > 0 ? ownDepth : (depthByType[cType] ?? 10.0);
+  const resident = SchoolLeader.homeRange[eid] > 0;
+  const neutralBuoyancyZone = resident ? 1.5 : 8.0; // meters tolerance
   
   // Buoyancy force proportional to depth difference
   if (currentDepth < preferredDepth - neutralBuoyancyZone) {

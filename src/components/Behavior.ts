@@ -34,6 +34,9 @@ export const SchoolLeader = {
   schoolId: [] as number[],     // Which school this entity belongs to (0 = no school)
   isLeader: [] as number[],     // 1 = leader, 0 = follower
   leaderId: [] as number[],     // Entity ID of the school's leader (for followers)
+  homeX: [] as number[],        // Centre of the patch of reef a resident fish stays over
+  homeZ: [] as number[],
+  homeRange: [] as number[],    // How far it strays from home, in metres (0 = roams freely)
 };
 
 /**

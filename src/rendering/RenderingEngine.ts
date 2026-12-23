@@ -16,6 +16,8 @@ import { HDRIEnvironment } from './HDRIEnvironment';
 import { CRITTER_MODELS, ExtraOceanLife } from './ExtraOceanLife';
 import { CreatureModelLoader } from '../creatures/CreatureModelLoader';
 import { ReefProps } from './ReefProps';
+import { HeroReef } from './HeroReef';
+import { causticUniforms } from './causticLight';
 import { HuntVisualEvents } from '../systems/HuntVisualEvents';
 import { DynamicResolution } from './DynamicResolution';
 
@@ -53,6 +55,7 @@ export class RenderingEngine {
   private creatureBubbles?: CreatureBubbleTrails;
   private extraOceanLife?: ExtraOceanLife;
   private reefProps?: ReefProps;
+  private heroReef: HeroReef;
   private disposed = false;
   private elapsedTime: number = 0;
   private _viewDir = new THREE.Vector3();
@@ -118,9 +121,13 @@ export class RenderingEngine {
     // Coral first so kelp/anemones can nestle against reef patches
     this.coralReef = CoralFormations.createCoralReef(this.scene);
 
+    // The composed reef in front of the opening camera.
+    const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    this.heroReef = new HeroReef(this.scene, coarsePointer ? 0.5 : 1);
+
     // Scanned corals and sponges on the same reef patches. Loads in the background and
     // never blocks startup; a missing file just leaves the procedural reef.
-    ReefProps.load(this.scene, -30)
+    ReefProps.load(this.scene, -30, undefined, undefined, this.heroReef.corals)
       .then((props) => {
         if (this.disposed) props.dispose();
         else this.reefProps = props;
@@ -129,7 +136,7 @@ export class RenderingEngine {
 
     // Kelp forests (GPU sway) near origin + reef edges
     // Touch-first devices get lighter plants.
-    const kelpDetail = window.matchMedia('(pointer: coarse)').matches ? 'light' : 'full';
+    const kelpDetail = coarsePointer ? 'light' : 'full';
     this.kelpForest = new KelpForest(this.scene, -30, 75, kelpDetail);
 
     // Anemones clustered on reefs
@@ -330,6 +337,8 @@ export class RenderingEngine {
     // Keep seabed sand lit by the same sun (time advanced once via RealisticOceanFloor.update below)
     if (this.sandFloorMaterial && this.sunLight) {
       this.sandFloorMaterial.uniforms.lightDirection.value.copy(this.sunLight.position).normalize();
+      causticUniforms.uCausticSun.value.copy(this.sunLight.position).normalize();
+      causticUniforms.uCausticTime.value = this.sandFloorMaterial.uniforms.time.value;
     }
     
     // Update foam and spray
@@ -515,6 +524,7 @@ export class RenderingEngine {
         case 'causticsIntensity':
           if (this.sandFloorMaterial?.uniforms.causticIntensity) {
             this.sandFloorMaterial.uniforms.causticIntensity.value = value as number;
+            causticUniforms.uCausticIntensity.value = value as number;
           }
           break;
         case 'causticsScale':
@@ -731,6 +741,7 @@ export class RenderingEngine {
     if (this.anemones) this.anemones.dispose();
     if (this.extraOceanLife) this.extraOceanLife.dispose();
     this.reefProps?.dispose();
+    this.heroReef.dispose();
     if (this.foamSystem && 'dispose' in this.foamSystem) (this.foamSystem as { dispose: () => void }).dispose();
     if (this.sprayParticles) this.sprayParticles.dispose();
     if (this.hdriEnvironment && 'dispose' in this.hdriEnvironment) (this.hdriEnvironment as { dispose: () => void }).dispose();

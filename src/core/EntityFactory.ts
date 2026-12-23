@@ -165,6 +165,7 @@ export function createFish(
   SchoolLeader.schoolId[eid] = 0;
   SchoolLeader.isLeader[eid] = 0;
   SchoolLeader.leaderId[eid] = 0;
+  SchoolLeader.homeRange[eid] = 0;
 
   addComponent(world, eid, DepthZone);
   DepthZone.depthMeters[eid] = Math.abs(y);

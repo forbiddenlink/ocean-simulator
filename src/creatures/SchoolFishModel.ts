@@ -4,6 +4,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** Share of the instance colour (panic flash, night glow) mixed into the photo texture. */
 const TINT = 0.3
 
+/** Instance colours scaled by this (so above 1) repaint the scan in that colour. */
+export const SHOAL_PAINT = 2
+
 /**
  * Carangiform swim for a scan with no skeleton, in model space (nose at x = -0.5, tail at
  * x = +0.5). The wave travels nose to tail and grows toward the tail. It stays small: a big
@@ -26,7 +29,13 @@ const SWIM_CHUNK = `
 const TINT_CHUNK = `
 #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
   vec3 schoolTint = vColor.rgb / max(max(vColor.r, vColor.g), max(vColor.b, 0.05));
-  diffuseColor.rgb *= mix(vec3(1.0), schoolTint, ${TINT.toFixed(2)});
+  if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) {
+    // A reef shoal is one bright species: keep the scan's markings, replace its hue.
+    float markings = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    diffuseColor.rgb = schoolTint * (0.3 + 1.6 * markings);
+  } else {
+    diffuseColor.rgb *= mix(vec3(1.0), schoolTint, ${TINT.toFixed(2)});
+  }
 #endif`
 
 export interface SchoolFishBody {
