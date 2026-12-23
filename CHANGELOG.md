@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.4...v1.4.0) (2026-12-23)
+
+
+### Features
+
+* **atlantis:** opt-in scaffold and test harness ([#139](https://github.com/forbiddenlink/ocean-simulator/issues/139)) ([e2d57f8](https://github.com/forbiddenlink/ocean-simulator/commit/e2d57f8b4e108724eb53f2612ec3943c47047fa4))
+
 ## [1.3.4](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.3...v1.3.4) (2026-12-22)
 
 
