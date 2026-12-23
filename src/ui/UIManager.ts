@@ -44,7 +44,7 @@ export class UIManager {
 
   /**
    * Inject the HUD styles. The ocean is the interface: at rest only the name, the animal
-   * count, two buttons and Settings show, and everything else opens on request.
+   * count, three buttons and Settings show, and everything else opens on request.
    */
   private injectStyles(): void {
     if (document.getElementById('ocean-ui-styles')) return;
@@ -166,6 +166,7 @@ export class UIManager {
 
       @media (max-width: 720px) {
         #ocean-ui { --edge: 12px; }
+        #ocean-ui .action-bar .op-btn { padding: 0 12px; }
         #ocean-ui #ocean-panel[open] { z-index: 1; background: rgba(7, 13, 19, 0.92); }
         #ocean-ui #ocean-panel .op-body { max-height: 45dvh; }
         .lil-gui.lil-root { display: none !important; }
@@ -232,7 +233,8 @@ export class UIManager {
     bar.className = 'action-bar';
     bar.innerHTML = `
       <button id="btn-pause" class="op-btn" type="button">Pause</button>
-      <button id="btn-capture" class="op-btn" type="button">Take photo</button>
+      <button id="btn-capture" class="op-btn" type="button">Photo</button>
+      <button id="btn-sound" class="op-btn" type="button">Play sound</button>
     `;
     return bar;
   }
@@ -493,7 +495,7 @@ export class UIManager {
   public setCaptureStatus(text: string | null): void {
     const btn = document.getElementById('btn-capture');
     if (!btn) return;
-    btn.textContent = text ?? 'Take photo';
+    btn.textContent = text ?? 'Photo';
     (btn as HTMLButtonElement).disabled = text === 'Capturing...';
   }
 
@@ -507,6 +509,14 @@ export class UIManager {
     }
   }
   
+  /** Register the sound button. The callback turns the sound on or off and returns the new state. */
+  public onSoundToggle(callback: () => boolean): void {
+    const btn = document.getElementById('btn-sound');
+    btn?.addEventListener('click', () => {
+      btn.textContent = callback() ? 'Mute' : 'Play sound';
+    });
+  }
+
   /**
    * Hook up speed button
    */
