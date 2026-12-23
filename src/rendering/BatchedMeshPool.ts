@@ -14,6 +14,7 @@ import { TurtleGeometry } from '../creatures/TurtleGeometry';
 import { BottomDwellerGeometry } from '../creatures/BottomDwellers';
 import { WhaleGeometry } from '../creatures/WhaleGeometry';
 import { applyBiomechanicalAnimationToMesh } from '../systems/BiomechanicalAnimationSystem';
+import { isLeaping } from '../systems/DolphinLeap';
 import { TargetMemory } from '../systems/HuntingSystem';
 import type { CreatureModel, SwimStyle } from '../creatures/CreatureModelLoader';
 import { schoolFishBody, SHOAL_PAINT } from '../creatures/SchoolFishModel';
@@ -54,6 +55,8 @@ const MODEL_KEY_BY_TYPE: Record<number, string> = {
 
 /** Steepest climb or dive a swimming body shows (about 30 degrees). */
 const MAX_SWIM_PITCH = 0.52;
+/** A leaping dolphin follows its arc, nose up and then nose down. */
+const MAX_LEAP_PITCH = 1.1;
 /** Most a body banks into a turn (about 23 degrees). */
 const MAX_SWIM_BANK = 0.4;
 /** Creatures that keep their rest orientation: jellyfish drift upright, starfish and urchins sit on the floor. */
@@ -619,7 +622,8 @@ diffuseColor.rgb = patterned;
     lastYaw: number | undefined,
     dt: number,
     upright: boolean,
-    out: THREE.Quaternion
+    out: THREE.Quaternion,
+    maxPitch = MAX_SWIM_PITCH
   ): number {
     // Rotating local -X by yaw about +Y gives (-cos yaw, 0, sin yaw); match (vx, vz).
     const yaw = Math.atan2(vz, -vx);
@@ -628,7 +632,7 @@ diffuseColor.rgb = patterned;
     if (!upright) {
       const horizontal = Math.sqrt(vx * vx + vz * vz);
       // Positive Z rotation tips local -X downward, so climbing needs a negative angle.
-      pitch = -Math.max(-MAX_SWIM_PITCH, Math.min(MAX_SWIM_PITCH, Math.atan2(vy, horizontal)));
+      pitch = -Math.max(-maxPitch, Math.min(maxPitch, Math.atan2(vy, horizontal)));
       if (lastYaw !== undefined && dt > 0) {
         let yawDelta = yaw - lastYaw;
         while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
@@ -1292,7 +1296,8 @@ uniform float uCausticTime;`
         const firstFrame = mesh.userData.lastYaw === undefined;
         mesh.userData.lastYaw = this.swimOrientation(
           smoothVx, smoothVy, smoothVz, mesh.userData.lastYaw, dt,
-          UPRIGHT_TYPES.has(type), this.tempQuaternion
+          UPRIGHT_TYPES.has(type), this.tempQuaternion,
+          isLeaping(eid) ? MAX_LEAP_PITCH : MAX_SWIM_PITCH
         );
         if (firstFrame) mesh.quaternion.copy(this.tempQuaternion);
         else mesh.quaternion.slerp(this.tempQuaternion, turnBlend(dt));
@@ -1310,7 +1315,7 @@ uniform float uCausticTime;`
     // Emit bubble trails for fast-moving sharks (1), dolphins (2), and whales (9)
     if (creatureType === 1 || creatureType === 2 || creatureType === 9) {
       const bubbles = this.renderEngine.getCreatureBubbles();
-      if (bubbles && speed > 1.0) {
+      if (bubbles && speed > 1.0 && Position.y[eid] < -0.3) {
         bubbles.emit(
           Position.x[eid], Position.y[eid], Position.z[eid],
           speed, 1.0

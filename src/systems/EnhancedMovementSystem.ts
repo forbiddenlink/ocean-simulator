@@ -6,6 +6,7 @@ import { FIRA, SchoolLeader } from '../components/Behavior';
 import type { OceanWorld } from '../core/World';
 import { BiomechanicalAnimationState } from './BiomechanicalAnimationSystem';
 import { pushOutOfHeroRocks } from '../rendering/heroReefLayout';
+import { isLeaping, leapFromWater } from './DolphinLeap';
 import { reactToSwimmer, swimmerFocus } from './SwimmerReaction';
 import { seabedY } from '../rendering/RealisticOceanFloor';
 
@@ -164,6 +165,7 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
 
     // Last, so that the speed limit cannot scale a climb away on a steep slope.
     if (!resident && (cType < 6 || cType === 9)) steerIntoView(eid, cType, dt);
+    if (cType === 2) leapFromWater(world, eid, focus > 0.3, dt);
 
     // Update position with Verlet integration for stability
     Position.x[eid] += Velocity.x[eid] * dt;
@@ -324,7 +326,7 @@ function applyBuoyancy(eid: number, dt: number): void {
   }
   
   // Prevent fish from breaking surface
-  if (Position.y[eid] > -0.5) {
+  if (Position.y[eid] > -0.5 && !isLeaping(eid)) {
     Position.y[eid] = -0.5;
     if (Velocity.y[eid] > 0) {
       Velocity.y[eid] = -0.1; // Gentle downward push

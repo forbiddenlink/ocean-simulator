@@ -82,7 +82,8 @@ export class SprayParticles {
       `,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // Not additive: added light vanishes against a bright sea and sky.
+      blending: THREE.NormalBlending,
     });
     
     this.particleSystem = new THREE.Points(geometry, material);

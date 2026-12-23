@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { optimizeDecor } from './SceneOptimizer';
 import { HighFidelityWater } from './HighFidelityWater';
-import { FFTOcean } from './FFTOcean';
+import { FFTOcean, SHELTERED_HEIGHT } from './FFTOcean';
 import { PostProcessingPipeline } from './PostProcessingPipeline';
 import { RealisticOceanFloor } from './RealisticOceanFloor';
 import { UnderwaterParticles, BubbleSystem, CreatureBubbleTrails } from './UnderwaterParticles';
@@ -721,6 +721,16 @@ export class RenderingEngine {
 
   public getHDRIEnvironment(): HDRIEnvironment | undefined {
     return this.hdriEnvironment;
+  }
+
+  /** Throw up spray, and bubbles below it, where an animal broke the surface. */
+  public splash(x: number, z: number, strength: number): void {
+    const surface = (this.fftOcean?.sampleHeight(x, z) ?? 0) * SHELTERED_HEIGHT;
+    this._sprayScratch.set(x, Math.max(0.05, surface), z);
+    this.sprayParticles?.spawnAt(this._sprayScratch, Math.round(260 * strength));
+    for (let n = 0; n < 12 * strength; n++) {
+      this.creatureBubbles?.emit(x, -0.6 - Math.random() * 1.5, z, 3);
+    }
   }
 
   /**

@@ -705,6 +705,8 @@ export class OceanSimulator {
       }
 
       this.pipeline(this.world);
+      for (const { x, z, strength } of this.world.splashes) this.renderEngine.splash(x, z, strength);
+      this.world.splashes.length = 0;
     }
 
     this.creatureGuide.update();
