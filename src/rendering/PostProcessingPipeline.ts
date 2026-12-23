@@ -157,6 +157,10 @@ export class PostProcessingPipeline {
     this.vignetteEffect.darkness = darkness;
   }
 
+  setGrain(opacity: number): void {
+    this.grainEffect.blendMode.opacity.value = opacity;
+  }
+
   setChromaticAberration(x: number, y: number): void {
     this.chromaAberration.offset.set(x, y);
     // A whole extra full-screen pass, so skip it when there is nothing to shift.

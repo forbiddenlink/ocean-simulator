@@ -31,6 +31,13 @@ export const WATER = {
   shaftColor: new THREE.Color(0.72, 0.92, 1.0),
 } as const;
 
+/** A named look for the water; each triple is RGB, in the units of `WATER`. */
+export interface WaterPreset {
+  extinction: readonly [number, number, number];
+  downwelling: readonly [number, number, number];
+  mediumColor: readonly [number, number, number];
+}
+
 /**
  * Animated caustic network: sunlight focused by surface waves lands as bright
  * filaments along the borders of moving cells. Shared by the seabed shader and any
@@ -307,6 +314,13 @@ export class WaterMediumEffect extends Effect {
     this._sun.normalize();
     this.u<THREE.Vector3>('uSunDir').value.copy(this._sun);
     this.u<number>('uSunStrength').value = strength;
+  }
+
+  /** Replaces the default water with another kind, such as a clear lagoon. */
+  setPreset(preset: WaterPreset): void {
+    this.u<THREE.Vector3>('uExtinction').value.set(...preset.extinction);
+    this.u<THREE.Vector3>('uDownwelling').value.set(...preset.downwelling);
+    this.u<THREE.Color>('uMediumColor').value.setRGB(...preset.mediumColor);
   }
 
   /** Scales all extinction: 1 = clear coastal water, 2 = murky. */

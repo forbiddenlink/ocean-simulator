@@ -127,8 +127,10 @@ Acceptance:
 
 ## Open design questions for the owner
 
+On 2026-12-23 the owner approved the art direction and was told the build keeps these defaults: WebGL only, the name Halcyra, clear lagoon water, and 5 of 9 relics. Question 5 (audio) is still open.
+
 1. WebGL only or WebGPU too? This plan stays on the repo's WebGL2 renderer, which covers phones today. A WebGPU path would only add value for the top tier and costs a second renderer. Recommended: no, revisit after slice 9.
 2. Is the city name Halcyra and the hero, the Astrolabe Spire, right? Both are easy to change now and hard to change after slice 4.
-3. Do you want the clear-lagoon water for this mode (about 110 m visibility), or the repo's darker default (about 60 m) for a moodier, smaller-feeling city?
+3. Do you want the clear-lagoon water for this mode (about 285 m visibility in green), or the repo's darker default (about 60 m) for a moodier, smaller-feeling city?
 4. Is the goal "find 5 of 9 hidden relics, with a ping" the right amount of game, or should relics always be in the same 5 places so the share link is only about the look?
 5. Should audio (a soft chime on pickup, optional low ambient hum) ship, given there are no audio files and everything would be synthesised?

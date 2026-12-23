@@ -8,6 +8,9 @@ export interface Shot {
   lookAt: Vec3
 }
 
+/** Seed the review shots were framed for. */
+export const SHOT_SEED: number = data.seed
+
 export const SHOTS = data.shots as unknown as Shot[]
 
 const keyframes = data.flyThrough.keyframes as unknown as Array<{

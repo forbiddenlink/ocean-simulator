@@ -127,8 +127,8 @@ These are in the repo's units: metres, +Y up, sea level at y = 0 (`SURFACE_Y`). 
 - Shelf plateau (city floor): y = -34. Hero tower tip: y = -7. Highest ruin: y = -12 except the Spire. Reef wall rises from y = -34 at z = -170 to y = -6 at z = -240. The shelf edge is at z = +200 and falls to y = -120 by z = +260.
 - City centre at the origin. The Astrolabe Spire (see `artstyle.md`) stands at (0, 0) with base y = -34.
 - Swim volume: x in [-260, 260], z in [-230, 290], y from the local floor plus 1.0 m up to y = -1.5 (just under the surface). Soft-push at the edges, no hard wall; at the drop-off the water darkens and a gentle current pushes you back.
-- Fixed sun direction (towards the sun): (-0.35, 0.86, -0.36), about 59 degrees elevation from the north-west. Shafts therefore lean towards the south-east. The sun never moves in this mode.
-- Fixed seed for review and benchmark: `1177`. This value is provisional. Slice 3 freezes the final value (see Relics) and writes it to `src/atlantis/constants.ts` and `review-shots.json`.
+- Fixed sun direction (towards the sun): (-0.47, 0.86, 0.18), about 60 degrees elevation from the west, a little south. Shafts therefore lean towards the east, and the Spire is lit on the side visitors arrive from. The sun never moves in this mode.
+- Fixed seed for review and benchmark: `1107`, frozen in slice 3 (see Relics). It lives in `src/atlantis/constants.ts` and `review-shots.json`.
 - Layout (fixed, not seeded, so review shots stay valid): Spire Court at the origin (radius 45); the Processional Way colonnade runs south from (0, 45) to the Threshold Gate at (0, 190); the Cistern Basilica sits north at (0, -115); the Bathhouse Terraces west at (-120, -10); Foundry Row east at (130, 20); the Harbour Mole south-west at (-150, 170); the reef wall and its caves to the north and north-east. Seeded decisions only change decay, overgrowth, fish routes and which relics are active.
 
 ## Relics and the goal
@@ -159,12 +159,12 @@ Progress is not saved between sessions in the first version.
 
 ## Share URLs
 
-`/?mode=atlantis&seed=1177&tier=auto`
+`/?mode=atlantis&seed=1107&tier=auto`
 
 | Parameter | Meaning | Default |
 |---|---|---|
 | `mode` | `atlantis` enters the mode; absent means the normal simulator | absent |
-| `seed` | integer 0 to 4,294,967,295; anything else is rejected and replaced by the default | 1177 |
+| `seed` | integer 0 to 4,294,967,295; anything else is rejected and replaced by the default | 1107 |
 | `tier` | `auto`, `0`, `1`, `2`, `3` | `auto` |
 | `shot` | 1 to 6, start at a review shot | none |
 | `dev` | `1` enables F and B and the frame-time overlay | off |

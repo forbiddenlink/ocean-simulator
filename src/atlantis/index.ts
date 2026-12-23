@@ -8,11 +8,11 @@ import { createHud } from './hud'
 import { dismissLoadingCard, titleLoadingCard } from './loading'
 import { PathMetrics } from './metrics'
 import { parseParams } from './params'
-import { createPlaceholderWorld } from './placeholder'
 import { createSea } from './sea'
 import type { Vec3 } from './shots'
 import { detectTier, readTierSignals, TIER_SETTINGS, type Tier, TierWarmup } from './tier'
 import { attachTouchLook } from './touch'
+import { createAtlantisWorld } from './world'
 
 export interface WorldKit {
   ready: Promise<void>
@@ -40,10 +40,12 @@ export function startAtlantis(canvas: HTMLCanvasElement): void {
   let tier: Tier = params.tier === 'auto' ? detectTier(signals) : params.tier
   let warmup = params.tier === 'auto' ? new TierWarmup() : null
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: TIER_SETTINGS[tier].antialias })
-  const scene = createSea()
-  scene.add(createPlaceholderWorld())
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: tier === 0 })
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR)
+  const world = createAtlantisWorld(tier)
+  const sea = createSea(renderer, camera, tier)
+  sea.scene.add(world.group)
+  let time = 0
   const harness = new SwimHarness(camera)
   harness.goToShot(params.shot ?? 1)
 
@@ -66,7 +68,10 @@ export function startAtlantis(canvas: HTMLCanvasElement): void {
         resolution.scale
     )
     renderer.setSize(width, height)
+    sea.setSize(width, height)
   }
+  // Changes resolution and frame target only. Geometry and passes stay as built for the starting
+  // tier, because rebuilding them mid-swim would freeze the picture.
   const setTier = (next: Tier) => {
     tier = next
     resolution = new DynamicResolution({ targetMs: TIER_SETTINGS[tier].targetMs })
@@ -138,7 +143,10 @@ export function startAtlantis(canvas: HTMLCanvasElement): void {
     const dt = Math.min(ms / 1000, MAX_STEP_SECONDS)
     const flying = lapsLeft > 0
     harness.update(dt)
-    renderer.render(scene, camera)
+    time += dt
+    world.update(time)
+    sea.update(camera, dt)
+    sea.render(camera, dt)
     if (ms === 0) return
 
     const { calls, triangles } = renderer.info.render

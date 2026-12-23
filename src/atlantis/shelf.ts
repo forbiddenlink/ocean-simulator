@@ -15,7 +15,23 @@ function ramp(from: number, to: number, value: number): number {
 }
 
 /** Seabed height of the Atlantis shelf: a plateau, a reef wall to the north, a drop to the south. */
-export function shelfFloorY(_x: number, z: number): number {
-  if (z < WALL_FOOT_Z) return SHELF_Y + (WALL_TOP_Y - SHELF_Y) * ramp(WALL_FOOT_Z, WALL_TOP_Z, z)
+export function shelfFloorY(x: number, z: number): number {
+  if (z < WALL_FOOT_Z) {
+    // An uneven crest, because a level one draws a ruled line across the distance.
+    const top =
+      WALL_TOP_Y -
+      7 * Math.sin(x * 0.021) ** 2 -
+      4 * Math.sin(x * 0.057) ** 2 -
+      1.2 * Math.sin(x * 0.11) ** 2
+    // Spurs and gullies run down the face, so it is not one smooth ramp.
+    const gully = 14 * Math.sin(x * 0.083) ** 2
+    // A low shoulder stands in front of the wall, so the distance fades in two layers.
+    const shoulder = 5 + 7 * Math.sin(x * 0.034 + 1.3) ** 2
+    return (
+      SHELF_Y +
+      shoulder * ramp(WALL_FOOT_Z, WALL_FOOT_Z - 16, z) +
+      (top - SHELF_Y - shoulder) * ramp(WALL_FOOT_Z - 22 - gully, WALL_TOP_Z, z)
+    )
+  }
   return SHELF_Y + (DROP_Y - SHELF_Y) * ramp(EDGE_Z, DROP_Z, z)
 }

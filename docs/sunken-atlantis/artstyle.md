@@ -1,6 +1,6 @@
 # HALCYRA: ART BIBLE
 
-Status: draft for the owner's taste review. No rendering code starts until this is approved or edited.
+Status: approved by the owner on 2026-12-23. Slice 3 (the Spire) is the gate: the city work starts only if the Spire looks right.
 
 Halcyra is the working name of the drowned city. Change it if you like; nothing in the code depends on it.
 
@@ -18,8 +18,8 @@ Do not copy any existing Atlantis from film, games or the viral reference projec
 
 Realism comes first from how light moves through water, second from material response, third from detail.
 
-- Water is a medium, not a fog colour. Red dies first, then green, so distance turns everything blue-green. Use the repo's per-channel extinction model in `src/rendering/WaterMedium.ts` with a clearer preset than the default (target horizontal visibility about 110 m in green, 45 m in red; the default sea is about 60 m).
-- The sun is fixed, about 59 degrees up from the north-west. The light that reaches the city is the sun through the surface: soft shafts, caustic filaments on upward-facing stone, and a bright Snell's window overhead.
+- Water is a medium, not a fog colour. Red dies first, then green, so distance turns everything blue-green. Use the repo's per-channel extinction model in `src/rendering/WaterMedium.ts` with a clearer preset than the default (target horizontal visibility about 285 m in green, 100 m in red; the default sea is about 60 m).
+- The sun is fixed, about 60 degrees up from the west, a little south. The light that reaches the city is the sun through the surface: soft shafts, caustic filaments on upward-facing stone, and a bright Snell's window overhead.
 - Grounding: every object meets the floor with contact darkening, sand drift, or growth. An object that floats on the ground with no contact shadow is the number-one cause of a fake look.
 - Edges: every architectural edge is bevelled so it catches a highlight. No razor-sharp box corners.
 - Tone: a filmic curve at a fixed exposure, gentle bloom on the shafts and the Snell's window only, a light vignette. No film grain, no heavy chromatic aberration, no sparkle stars.
@@ -59,7 +59,7 @@ The city is a long amphitheatre that opens south onto a drop-off. Everything fac
 
 | Place | Centre (x, z) | Size and character |
 |---|---|---|
-| Spire Court | (0, 0) | circular court radius 45, three concentric low steps, the Astrolabe Spire in the middle |
+| Spire Court | (0, 0) | circular court radius 45, one solid paved stone platform 2.6 m high with sand banked against its outer wall and drifted over the edge in two places, its paving inlaid like a dial with two dark stone bands and a ray between them for each hour, the Astrolabe Spire in the middle |
 | Processional Way | (0, 45) to (0, 190) | 145 m colonnade, 14 m between rows of columns, 2 rows of 24 columns, many toppled or shortened |
 | Threshold Gate | (0, 190) | broad bronze-and-marble sea gate on the shelf edge; beyond it the floor falls away into dark blue |
 | Cistern Basilica | (0, -115) | long barrel-vaulted hall, 60 m by 30 m, roof partly collapsed so a single wide shaft falls inside |
@@ -118,7 +118,7 @@ The Spire must read from 150 m as a clear silhouette: a slim tower with three ti
 | Marble, in shadow | cool grey-blue | colour comes from the water medium, not a painted grey |
 | Bronze | dark gold-brown where clean, verdigris teal-green in recesses and engravings | lower roughness on raised edges, higher in recesses |
 | Limestone and reef rock | warm beige to grey, rough | for the mole and the reef wall |
-| Sand | pale cream with ripples, a little darker in hollows | drifts bank up against walls and half-bury steps |
+| Sand | pale cream with ripples, a little darker in hollows | drifts bank up against outer walls; the paving of the court is swept mostly clear |
 | Kelp | olive to amber green, translucent when backlit | thin ribbons on long stems, sway on a time uniform |
 | Coral | muted rose, ochre, lavender, a few cream; no neon | grows as crusts and branching clumps on upward-facing and sheltered faces |
 | Glass | none. There is no glass in this city | |
@@ -128,7 +128,7 @@ Roughness rule: no surface is perfectly smooth. Specular shows as soft sheen on 
 ## 8. Water
 
 - The surface is seen from below: a bright, rippling, silvery ceiling with a Snell's window. Reuse `FFTOcean` for the surface. Do not rebuild it.
-- Water colour: shallow near the surface is a clear turquoise; with depth and distance it moves through teal to a deep blue-indigo. Far geometry (over 110 m) is gone into blue.
+- Water colour: shallow near the surface is a clear turquoise; with depth and distance it moves through teal to a deep blue-indigo. Geometry past 150 m is a blue silhouette, and by 280 m it is gone.
 - Caustics: bright network filaments on upward-facing surfaces, strongest on the court and the colonnade floor, absent in shadow and in the Basilica except under the roof hole. Reuse `CAUSTIC_GLSL`. Caustics must fade with depth below the surface and must not tile visibly.
 - Particles: sparse marine snow and plankton motes lit by the shafts. Small, soft, never bright dots in shadow.
 - The drop-off: south of the shelf edge the water goes darker and bluer very quickly. There is no visible bottom.
@@ -136,7 +136,7 @@ Roughness rule: no surface is perfectly smooth. Specular shows as soft sheen on 
 
 ## 9. Light, sky, atmosphere and colour
 
-Sun: fixed, direction towards the sun (-0.35, 0.86, -0.36). There is no visible sky; the sun appears only as the bright part of the Snell's window and as shafts.
+Sun: fixed, direction towards the sun (-0.47, 0.86, 0.18). There is no visible sky; the sun appears only as the bright part of the Snell's window and as shafts.
 
 Light shafts: wide, soft-edged, slightly blue-white, in a few clear groups, not a fan of identical beams. They must be broken by the geometry (colonnade, Spire rings, roof holes) and by kelp. Typical shaft width 4 to 12 m, with a visible gradient from bright at the surface to faint at the floor.
 
@@ -171,7 +171,7 @@ Colour budget: roughly 70 percent blue and teal, 20 percent stone and sand, 8 pe
 - Growth over architecture: growth is placed by rules from the surface normal and a decay value. Upward faces get sand, then coral crust. Sheltered vertical faces get kelp holdfasts and moss. Sun-facing vertical faces stay mostly clean marble with sparse barnacles. Undersides stay bare and dark. Growth should follow cracks and edges, not cover everything evenly.
 - Coral: crusts and low branching clumps, plus a few larger heads on the reef wall and the Foundry Row. Avoid giant uniform tables. Vary colour by cluster, not per branch.
 - Seagrass beds on the sand beyond the court and in the Harbour Mole lee.
-- Sand: ripples, drifts against walls, half-buried steps and bases. Every bottom edge of every structure is blended with sand or growth.
+- Sand: ripples, drifts against outer walls and bases. Every bottom edge of every structure is blended with sand or growth.
 
 ## 11. Motion
 
@@ -206,7 +206,7 @@ Six fixed review shots, defined in `review-shots.json` and bound to keys 1 to 6.
 
 | # | Name | Purpose |
 |---|---|---|
-| 1 | Over the edge | the hero reveal from the south drop-off: the whole city, the silhouette test |
+| 1 | Over the edge | the hero reveal from the south edge of the court: the Spire against open water, the silhouette test |
 | 2 | Processional Way | the calm perspective shot: columns, kelp, shafts, a school |
 | 3 | Spire rings | the signature shot: the rings, the bars of light on the court |
 | 4 | Basilica shaft | the contrast shot: dark hall, a single wide shaft, a relic glimmer |
