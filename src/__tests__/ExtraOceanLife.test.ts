@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { ExtraOceanLife, FLOOR_CLEARANCE } from '../rendering/ExtraOceanLife';
+import { seabedY } from '../rendering/RealisticOceanFloor';
 
 /**
  * Structural smoke test for the ambient ocean-life layer. This verifies each species
@@ -161,7 +162,9 @@ describe('ExtraOceanLife.applyModels', () => {
     expect(cowfish()).toHaveLength(0);
     life.applyModels(new Map([['cowfish', template()]]));
     expect(cowfish()).toHaveLength(8);
-    for (const c of cowfish()) expect(c.position.y).toBeGreaterThan(-30);
+    for (const c of cowfish()) {
+      expect(c.position.y).toBeGreaterThan(seabedY(c.position.x, c.position.z));
+    }
     expect(() => life.update(0.016, 3)).not.toThrow();
   });
 
