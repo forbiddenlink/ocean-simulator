@@ -24,6 +24,9 @@ The raw downloads are kept outside the repo. A headless Blender script prepares 
 4. Weld scan seams, decimate to a triangle budget (8k to 24k; reef props about
    4k, because the reef draws hundreds of them), shrink textures to 1024
    or 2048 px, and export GLB with JPEG textures.
+5. School fish only: run `tools/rebuild_school_fish.py`. Decimation leaves their textures in
+   hundreds of tiny islands that show as ragged patches, so the script rebuilds each texture
+   as one side view per flank.
 
 ## How the app uses them
 
