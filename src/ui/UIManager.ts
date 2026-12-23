@@ -1,18 +1,22 @@
 import type { OceanWorld } from '../core/World';
+import type { CreatureCardView, Marker } from '../creatures/CreatureGuide';
+import type { CreatureFact } from '../creatures/creatureFacts';
 import { getPopulationStats } from '../systems/PopulationSystem';
 import { formatHudCount, getHudTotalState } from './hudState';
 
 const SWIM_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e']);
 
-const SWIM_HELP = `<span class="for-keys">Drag to look. W A S D to swim, Shift to rush. E and Q to go up and down.</span><span class="for-touch">Drag to look. Two fingers to swim.</span>`;
+const SWIM_HELP = `<span class="for-keys">Drag to look. W A S D to swim, Shift to rush. E and Q to go up and down. Click an animal to meet it.</span><span class="for-touch">Drag to look. Two fingers to swim. Tap an animal.</span>`;
 
 /**
  * UI Manager for ocean simulator
  * Provides interactive controls and information display
  */
-export class UIManager {
+export class UIManager implements CreatureCardView {
   private container: HTMLElement;
   private swimHint: HTMLElement;
+  private creatureCard: HTMLElement;
+  private creatureMarker: HTMLElement;
   /** Latches once the first entities spawn; until then the HUD shows a loading state. */
   private hasSpawned: boolean = false;
   
@@ -32,9 +36,15 @@ export class UIManager {
     parentElement.appendChild(this.container);
 
     this.swimHint = this.createSwimHint();
+    this.creatureCard = this.createCreatureCard();
+    this.creatureMarker = document.createElement('div');
+    this.creatureMarker.className = 'creature-marker';
+    this.creatureMarker.hidden = true;
     this.container.append(
       this.createStatsPanel(),
       this.swimHint,
+      this.creatureMarker,
+      this.creatureCard,
       this.createActionBar(),
       this.createOceanPanel()
     );
@@ -44,7 +54,7 @@ export class UIManager {
 
   /**
    * Inject the HUD styles. The ocean is the interface: at rest only the name, the animal
-   * count, three buttons and Settings show, and everything else opens on request.
+   * count, four buttons and Settings show, and everything else opens on request.
    */
   private injectStyles(): void {
     if (document.getElementById('ocean-ui-styles')) return;
@@ -131,6 +141,30 @@ export class UIManager {
         transition: opacity 0.6s ease, visibility 0.6s;
       }
       #ocean-ui .swim-hint.done { opacity: 0; visibility: hidden; }
+      #ocean-ui .creature-card {
+        position: absolute;
+        left: 50%;
+        bottom: calc(var(--edge) + 56px);
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: min(360px, calc(100vw - 2 * var(--edge)));
+        padding: 12px 16px;
+        background: rgba(7, 13, 19, 0.82);
+        border-radius: 10px;
+        color: var(--ink);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      #ocean-ui .creature-card:empty { visibility: hidden; }
+      #ocean-ui .creature-card strong { color: #fff; font-size: 15px; font-weight: 600; }
+      #ocean-ui .creature-card p { margin: 2px 0 0; text-wrap: pretty; }
+      #ocean-ui .creature-marker {
+        position: absolute;
+        top: 0;
+        left: 0;
+        border: 1.5px solid rgba(226, 239, 243, 0.75);
+        border-radius: 50%;
+      }
       #ocean-ui .for-touch { display: none; }
       @media (pointer: coarse) {
         #ocean-ui .for-touch { display: inline; }
@@ -167,6 +201,7 @@ export class UIManager {
       @media (max-width: 720px) {
         #ocean-ui { --edge: 12px; }
         #ocean-ui .action-bar .op-btn { padding: 0 12px; }
+        #ocean-ui #ocean-panel { top: var(--edge); bottom: auto; }
         #ocean-ui #ocean-panel[open] { z-index: 1; background: rgba(7, 13, 19, 0.92); }
         #ocean-ui #ocean-panel .op-body { max-height: 45dvh; }
         .lil-gui.lil-root { display: none !important; }
@@ -228,11 +263,43 @@ export class UIManager {
     return hint;
   }
 
+  /** The name of a clicked animal and one fact about it. Announced when it changes. */
+  private createCreatureCard(): HTMLElement {
+    const card = document.createElement('div');
+    card.className = 'creature-card';
+    card.setAttribute('role', 'status');
+    return card;
+  }
+
+  public showCreature({ name, fact }: CreatureFact): void {
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const text = document.createElement('p');
+    text.textContent = fact;
+    this.creatureCard.replaceChildren(title, text);
+    this.swimHint.classList.add('done');
+    this.removeHintListeners();
+  }
+
+  public hideCreature(): void {
+    this.creatureCard.replaceChildren();
+    this.creatureMarker.hidden = true;
+  }
+
+  public placeMarker(marker: Marker | null): void {
+    this.creatureMarker.hidden = marker === null;
+    if (!marker) return;
+    const { style } = this.creatureMarker;
+    style.width = style.height = `${marker.size}px`;
+    style.transform = `translate(${marker.x}px, ${marker.y}px) translate(-50%, -50%)`;
+  }
+
   private createActionBar(): HTMLElement {
     const bar = document.createElement('div');
     bar.className = 'action-bar';
     bar.innerHTML = `
       <button id="btn-pause" class="op-btn" type="button">Pause</button>
+      <button id="btn-view" class="op-btn" type="button">Next view</button>
       <button id="btn-capture" class="op-btn" type="button">Photo</button>
       <button id="btn-sound" class="op-btn" type="button">Play sound</button>
     `;
@@ -509,6 +576,11 @@ export class UIManager {
     }
   }
   
+  /** Register the button that moves the camera to the next composed view. */
+  public onNextView(callback: () => void): void {
+    document.getElementById('btn-view')?.addEventListener('click', callback);
+  }
+
   /** Register the sound button. The callback turns the sound on or off and returns the new state. */
   public onSoundToggle(callback: () => boolean): void {
     const btn = document.getElementById('btn-sound');
