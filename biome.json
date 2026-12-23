@@ -47,7 +47,8 @@
 			"!**/.vercel",
 			"!**/coverage",
 			"!**/*.min.js",
-			"!**/public"
+			"!**/public",
+			"!tools/world-kit.mjs"
 		]
 	}
 }

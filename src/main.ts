@@ -8,8 +8,11 @@ import {
   SCHOOL_FISH_MODEL_PATHS,
 } from './creatures/CreatureModelLoader';
 
-// Initialize PostHog
-if (import.meta.env.VITE_POSTHOG_KEY) {
+// Sunken Atlantis is opt-in and loaded on demand, so the default page stays as it was.
+const isAtlantis = new URLSearchParams(window.location.search).get('mode') === 'atlantis'
+
+// Initialize PostHog. Not in Atlantis mode: its URL carries the seed, which must not be sent.
+if (import.meta.env.VITE_POSTHOG_KEY && !isAtlantis) {
   posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
     api_host: (import.meta.env.VITE_POSTHOG_HOST as string) || 'https://us.posthog.com',
     capture_pageview: true,
@@ -27,8 +30,21 @@ if (mainContent) {
   document.body.appendChild(canvas);
 }
 
+// Never trap the user behind the loading card on failure, and never leave a blank canvas.
+function showInitError(error: unknown) {
+  console.error('Error initializing simulator:', error);
+  document.getElementById('loading-screen')?.remove();
+  canvas.remove();
+  const message = document.createElement('div');
+  message.className = 'init-error';
+  message.setAttribute('role', 'alert');
+  message.textContent =
+    'This simulation needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.';
+  (mainContent ?? document.body).appendChild(message);
+}
+
 // Initialize simulator
-try {
+function startSimulator() {
   const simulator = new OceanSimulator(canvas);
   (window as unknown as { __sim: OceanSimulator }).__sim = simulator;
   simulator.start();
@@ -67,17 +83,18 @@ try {
   window.addEventListener('beforeunload', () => {
     simulator.dispose();
   });
-} catch (error) {
-  console.error('Error initializing simulator:', error);
-  // Never trap the user behind the loading card on failure, and never leave a blank canvas.
-  document.getElementById('loading-screen')?.remove();
-  canvas.remove();
-  const message = document.createElement('div');
-  message.className = 'init-error';
-  message.setAttribute('role', 'alert');
-  message.textContent =
-    'This simulation needs WebGL 2. Try a recent Chrome, Edge, Firefox or Safari.';
-  (mainContent ?? document.body).appendChild(message);
+}
+
+if (isAtlantis) {
+  import('./atlantis')
+    .then(({ startAtlantis }) => startAtlantis(canvas))
+    .catch(showInitError);
+} else {
+  try {
+    startSimulator();
+  } catch (error) {
+    showInitError(error);
+  }
 }
 
 // Error reporting loads after startup and stays off unless VITE_SENTRY_DSN is set.

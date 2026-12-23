@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createKeyframeTiming } from './cinematicTiming';
 import { seabedY } from './RealisticOceanFloor';
 
 /** Half-width of the area the camera can swim in. */
@@ -8,16 +9,56 @@ const SEABED_CLEARANCE = 2.0;
 /** Highest the camera can rise, just above the surface at y = 0. */
 const SURFACE_LIMIT = 2.0;
 
+/** A box the camera swims in. The floor side is a height function, not a number. */
+export interface SwimVolume {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  ceiling: number;
+  /** Least height above the floor. */
+  clearance: number;
+}
+
+const DEFAULT_SWIM_VOLUME: SwimVolume = {
+  minX: -SWIM_BOUND,
+  maxX: SWIM_BOUND,
+  minZ: -SWIM_BOUND,
+  maxZ: SWIM_BOUND,
+  ceiling: SURFACE_LIMIT,
+  clearance: SEABED_CLEARANCE,
+};
+
 /**
  * Keeps a camera position inside the swim area and above the seabed. The floor has rock
  * pinnacles and basin walls that rise far above the -30 m datum, so a fixed depth limit
  * would let the camera pass into the rock.
  */
-export function clampToSwimVolume(position: THREE.Vector3): void {
-  position.x = Math.max(-SWIM_BOUND, Math.min(SWIM_BOUND, position.x));
-  position.z = Math.max(-SWIM_BOUND, Math.min(SWIM_BOUND, position.z));
-  const floor = seabedY(position.x, position.z) + SEABED_CLEARANCE;
-  position.y = Math.max(floor, Math.min(SURFACE_LIMIT, position.y));
+export function clampToSwimVolume(
+  position: THREE.Vector3,
+  volume: SwimVolume = DEFAULT_SWIM_VOLUME,
+  floorY: (x: number, z: number) => number = seabedY
+): void {
+  position.x = Math.max(volume.minX, Math.min(volume.maxX, position.x));
+  position.z = Math.max(volume.minZ, Math.min(volume.maxZ, position.z));
+  const floor = floorY(position.x, position.z) + volume.clearance;
+  position.y = Math.max(floor, Math.min(volume.ceiling, position.y));
+}
+
+/** Each keyframe's view as (heading, pitch, 0), with headings unwrapped to turn the short way. */
+function headingKeys(
+  keyframes: Array<{ pos: [number, number, number]; look: [number, number, number] }>
+): THREE.Vector3[] {
+  let previous = 0;
+  return keyframes.map(({ pos, look }, i) => {
+    const x = look[0] - pos[0];
+    const y = look[1] - pos[1];
+    const z = look[2] - pos[2];
+    let yaw = Math.atan2(x, z);
+    if (i > 0) yaw -= Math.round((yaw - previous) / (Math.PI * 2)) * Math.PI * 2;
+    previous = yaw;
+    return new THREE.Vector3(yaw, Math.atan2(y, Math.hypot(x, z)), 0);
+  });
 }
 
 /** Finger travel, in CSS pixels, that gives full swim speed on a two-finger drag. */
@@ -75,6 +116,7 @@ export class CameraController {
   private cinematicLoop = false;
   private cinematicPosCurve?: THREE.CatmullRomCurve3;
   private cinematicLookCurve?: THREE.CatmullRomCurve3;
+  private cinematicTiming?: (elapsed: number) => number;
   private _look: THREE.Vector3 = new THREE.Vector3();
 
   // Touch: one finger looks, two fingers swim.
@@ -92,7 +134,8 @@ export class CameraController {
   private boundOnTouchMove: (e: TouchEvent) => void;
   private boundOnTouchEnd: (e: TouchEvent) => void;
 
-  constructor(camera: THREE.PerspectiveCamera) {
+  /** A mode with its own controls passes attachInput: false and only uses the flythrough. */
+  constructor(camera: THREE.PerspectiveCamera, { attachInput = true } = {}) {
     this.camera = camera;
 
     // Initialize angles from camera
@@ -133,7 +176,7 @@ export class CameraController {
     this.boundOnTouchMove = (e: TouchEvent) => this.onTouchMove(e);
     this.boundOnTouchEnd = (e: TouchEvent) => this.onTouchEnd(e);
 
-    this.setupEventListeners();
+    if (attachInput) this.setupEventListeners();
   }
 
   private centroid(touches: TouchList): { x: number; y: number } {
@@ -206,11 +249,16 @@ export class CameraController {
   /**
    * Play a scripted camera flythrough. Keyframes are {pos, look} world-space triples.
    * Uses Catmull-Rom curves for buttery motion; input is ignored while playing.
+   * With `times` (seconds, one per keyframe) each keyframe is reached at its time and
+   * `duration` should equal the last one; otherwise the whole path is eased in and out.
+   * A timed path turns by heading and pitch between keyframes: a spline through the look
+   * points swings the camera round whenever it passes close to one.
    */
   public playCinematic(
     keyframes: Array<{ pos: [number, number, number]; look: [number, number, number] }>,
     duration: number,
-    loop = false
+    loop = false,
+    times?: readonly number[]
   ): void {
     if (keyframes.length < 2) return;
     this.cinematicPosCurve = new THREE.CatmullRomCurve3(
@@ -220,11 +268,12 @@ export class CameraController {
       0.5
     );
     this.cinematicLookCurve = new THREE.CatmullRomCurve3(
-      keyframes.map((k) => new THREE.Vector3(...k.look)),
+      times ? headingKeys(keyframes) : keyframes.map((k) => new THREE.Vector3(...k.look)),
       loop,
       'catmullrom',
       0.5
     );
+    this.cinematicTiming = times ? createKeyframeTiming(times) : undefined;
     this.cinematicDuration = duration;
     this.cinematicElapsed = 0;
     this.cinematicLoop = loop;
@@ -234,7 +283,7 @@ export class CameraController {
   public stopCinematic(): void {
     this.cinematicActive = false;
     // Re-derive yaw/pitch from current orientation so manual control resumes cleanly.
-    const dir = new THREE.Vector3();
+    const dir = this._look;
     this.camera.getWorldDirection(dir);
     this.yaw = Math.atan2(dir.x, dir.z);
     this.pitch = Math.asin(-Math.max(-1, Math.min(1, -dir.y)));
@@ -258,9 +307,19 @@ export class CameraController {
         }
       }
       // Gentle ease-in-out across the whole path so start/stop are soft.
-      const eased = t * t * (3 - 2 * t);
-      this.cinematicPosCurve.getPoint(this.cinematicLoop ? t : eased, this.camera.position);
-      this.cinematicLookCurve.getPoint(this.cinematicLoop ? t : eased, this._look);
+      const eased = this.cinematicTiming
+        ? this.cinematicTiming(this.cinematicElapsed)
+        : this.cinematicLoop
+          ? t
+          : t * t * (3 - 2 * t);
+      this.cinematicPosCurve.getPoint(eased, this.camera.position);
+      this.cinematicLookCurve.getPoint(eased, this._look);
+      if (this.cinematicTiming) {
+        const { x: yaw, y: pitch } = this._look;
+        this._look
+          .set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+          .add(this.camera.position);
+      }
       this.camera.lookAt(this._look);
       return;
     }
