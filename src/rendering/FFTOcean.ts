@@ -14,6 +14,57 @@ import { OceanWaveWorker } from './OceanWaveWorker';
  * Mesh density is decoupled from FFT resolution so we can keep verts moderate
  * while textures carry more spectral detail.
  */
+const SAMPLE_SMOOTH = `
+      // Cubic B-spline over two-texel cells, read in four bilinear taps. The shortest waves in
+      // the maps are one texel wide and line up with the grid, so from below they read as
+      // bricks; this removes them, and the ripples below take their place.
+      vec3 sampleSmooth(sampler2D map, vec2 uv) {
+        vec2 size = vec2(textureSize(map, 0)) * 0.5;
+        vec2 st = uv * size - 0.5;
+        vec2 f = fract(st);
+        vec2 base = floor(st);
+        vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+        vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+        vec2 w3 = f * f * f / 6.0;
+        vec2 w2 = 1.0 - w0 - w1 - w3;
+        vec2 g0 = w0 + w1;
+        vec2 g1 = w2 + w3;
+        vec2 t0 = (base - 0.5 + w1 / g0) / size;
+        vec2 t1 = (base + 1.5 + w3 / g1) / size;
+        return (texture2D(map, t0).rgb * g0.x + texture2D(map, vec2(t1.x, t0.y)).rgb * g1.x) * g0.y
+             + (texture2D(map, vec2(t0.x, t1.y)).rgb * g0.x + texture2D(map, t1).rgb * g1.x) * g1.y;
+      }
+`;
+
+/**
+ * Share of the open-ocean wave height that reaches the reef. At full height the troughs fall
+ * below the depth the animals keep to and leave them hanging in the air.
+ */
+export const SHELTERED_HEIGHT = 0.35;
+
+/** Share of an even spacing that the mesh points keep at the middle, where visitors swim. */
+const CENTRE_SPACING = 0.12;
+
+/**
+ * A flat sea patch whose points crowd toward the middle. An even grid puts them metres apart,
+ * and from close above the waves showed its straight edges.
+ */
+export function createSeaPatch(size: number, segments: number): THREE.PlaneGeometry {
+  const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const uv = geometry.attributes.uv as THREE.BufferAttribute;
+  const spread = (t: number): number => t * (CENTRE_SPACING + (1 - CENTRE_SPACING) * t * t);
+  for (let i = 0; i < position.count; i++) {
+    const x = spread(position.getX(i) / (size / 2));
+    const z = spread(position.getZ(i) / (size / 2));
+    position.setX(i, (x * size) / 2);
+    position.setZ(i, (z * size) / 2);
+    uv.setXY(i, 0.5 + x / 2, 0.5 - z / 2);
+  }
+  return geometry;
+}
+
 export class FFTOcean {
   public mesh: THREE.Mesh;
 
@@ -71,8 +122,7 @@ export class FFTOcean {
     this.multiScaleWaves = new MultiScaleWaves();
     this.tilingPrevention = new TilingPrevention(resolution);
 
-    this.geometry = new THREE.PlaneGeometry(size, size, this.meshSegments, this.meshSegments);
-    this.geometry.rotateX(-Math.PI / 2);
+    this.geometry = createSeaPatch(size, this.meshSegments);
 
     this.material = this.createOceanMaterial();
     this.mesh = new THREE.Mesh(this.geometry, this.material);
@@ -160,10 +210,8 @@ export class FFTOcean {
       uniform float time;
       uniform sampler2D heightMap;
       uniform sampler2D displacementMap;
-      uniform sampler2D normalMap;
       uniform sampler2D heightMapDetail;
       uniform sampler2D displacementMapDetail;
-      uniform sampler2D normalMapDetail;
       uniform float oceanSize;
       uniform float detailOceanSize;
       uniform float detailBlend;
@@ -171,32 +219,30 @@ export class FFTOcean {
       uniform float enableMultiScale;
 
       varying vec3 vWorldPosition;
-      varying vec3 vNormal;
       varying vec2 vUv;
-      varying vec3 vViewDirection;
       varying float vHeight;
       varying float vFoam;
 
       ${gerstnerCode}
       ${rippleCode}
 
+      ${SAMPLE_SMOOTH}
+
       void main() {
         vUv = uv;
 
         // Large swell cascade (world UV)
-        vec2 largeSample = texture2D(heightMap, uv).rg;
+        vec2 largeSample = sampleSmooth(heightMap, uv).rg;
         float height = largeSample.r;
         float foam = largeSample.g;
-        vec3 displacement = texture2D(displacementMap, uv).rgb;
-        vec3 nLarge = texture2D(normalMap, uv).rgb * 2.0 - 1.0;
+        vec3 displacement = sampleSmooth(displacementMap, uv);
 
         // Detail cascade — tiles at higher spatial frequency
-        vec2 detailUv = fract(uv * (oceanSize / max(detailOceanSize, 1.0)));
-        vec2 detailSample = texture2D(heightMapDetail, detailUv).rg;
+        vec2 detailUv = vec2(position.x, -position.z) / max(detailOceanSize, 1.0);
+        vec2 detailSample = sampleSmooth(heightMapDetail, detailUv).rg;
         float heightD = detailSample.r;
         float foamD = detailSample.g;
-        vec3 displacementD = texture2D(displacementMapDetail, detailUv).rgb;
-        vec3 nDetail = texture2D(normalMapDetail, detailUv).rgb * 2.0 - 1.0;
+        vec3 displacementD = sampleSmooth(displacementMapDetail, detailUv);
 
         float h = height + heightD * detailBlend;
         float f = max(foam, foamD * detailBlend * 0.85);
@@ -213,13 +259,10 @@ export class FFTOcean {
           displacedPosition.y += applyRippleNoise(displacedPosition, time);
         }
 
-        // Blend normals in tangent-ish space then to view
-        vec3 n = normalize(mix(nLarge, normalize(nLarge + nDetail * detailBlend * 0.65), 0.55));
-        vNormal = normalize(normalMatrix * n);
+        displacedPosition.y *= ${SHELTERED_HEIGHT.toFixed(2)};
 
         vec4 worldPosition = modelMatrix * vec4(displacedPosition, 1.0);
         vWorldPosition = worldPosition.xyz;
-        vViewDirection = normalize(cameraPosition - worldPosition.xyz);
         vHeight = displacedPosition.y;
         vFoam = f;
 
@@ -252,9 +295,7 @@ export class FFTOcean {
       uniform float fftResolution;
 
       varying vec3 vWorldPosition;
-      varying vec3 vNormal;
       varying vec2 vUv;
-      varying vec3 vViewDirection;
       varying float vHeight;
       varying float vFoam;
 
@@ -275,7 +316,7 @@ export class FFTOcean {
         sky += sunColor * pow(sunDot, 256.0) * sunIntensity * 2.4;
         sky += sunColor * pow(sunDot, 16.0) * 0.35 * sunIntensity;
         sky = mix(sky, vec3(0.7, 0.78, 0.9), pow(1.0 - abs(d.y), 4.0) * 0.25);
-        return sky * envMapIntensity * 1.5;
+        return sky * envMapIntensity * 0.75;
       }
 
       float waveJacobian(vec2 uv) {
@@ -336,25 +377,7 @@ export class FFTOcean {
         return color * exp(-ABSORPTION_COEFF * depth);
       }
 
-      // Cubic B-spline over two-texel cells, read in four bilinear taps. The shortest waves in
-      // the maps are one texel wide and line up with the grid, so from below they read as
-      // bricks; this removes them, and the ripples below take their place.
-      vec3 sampleSmooth(sampler2D map, vec2 uv) {
-        vec2 size = vec2(textureSize(map, 0)) * 0.5;
-        vec2 st = uv * size - 0.5;
-        vec2 f = fract(st);
-        vec2 base = floor(st);
-        vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
-        vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
-        vec2 w3 = f * f * f / 6.0;
-        vec2 w2 = 1.0 - w0 - w1 - w3;
-        vec2 g0 = w0 + w1;
-        vec2 g1 = w2 + w3;
-        vec2 t0 = (base - 0.5 + w1 / g0) / size;
-        vec2 t1 = (base + 1.5 + w3 / g1) / size;
-        return (texture2D(map, t0).rgb * g0.x + texture2D(map, vec2(t1.x, t0.y)).rgb * g1.x) * g0.y
-             + (texture2D(map, vec2(t0.x, t1.y)).rgb * g0.x + texture2D(map, t1).rgb * g1.x) * g1.y;
-      }
+      ${SAMPLE_SMOOTH}
 
       // World-space surface slope (dh/dx, dh/dz). The plane's v axis runs along -z.
       vec2 slopeFromMap(sampler2D map, vec2 uv) {
@@ -441,15 +464,15 @@ export class FFTOcean {
       }
 
       void main() {
-        vec3 N = normalize(vNormal);
-        vec3 V = normalize(vViewDirection);
+        vec3 V = normalize(cameraPosition - vWorldPosition);
         vec3 L = normalize(sunDirection);
         vec3 H = normalize(V + L);
 
+        // Per-pixel world slope. The mesh is too coarse to carry normals: on either side
+        // they drew its grid on the surface.
+        float lostSlope;
+
         if (!gl_FrontFacing) {
-          // Per-pixel world normal, pointing down into the water. The interpolated vertex
-          // normal is too coarse from below: it drew the mesh grid on the surface.
-          float lostSlope;
           vec2 slope = surfaceSlope(vUv, vWorldPosition.xz, lostSlope);
           vec3 Nb = normalize(vec3(slope.x, -1.0, slope.y));
           float cosView = clamp(dot(V, Nb), 0.0, 1.0);
@@ -476,8 +499,11 @@ export class FFTOcean {
           return;
         }
 
-        float waveRoughness = 0.02 + abs(vHeight) * 0.05;
-        waveRoughness = clamp(waveRoughness, 0.01, 0.3);
+        vec2 slope = surfaceSlope(vUv, vWorldPosition.xz, lostSlope);
+        vec3 N = normalize(vec3(-slope.x * 0.6, 1.0, -slope.y * 0.6));
+
+        // Waves too small for a pixel widen the sun's glitter instead of sparkling.
+        float waveRoughness = clamp(0.12 + lostSlope * 1.5, 0.12, 0.4);
 
         float fresnel = fresnelWater(V, N);
         float NDF = distributionGGX(N, H, waveRoughness);
@@ -511,7 +537,9 @@ export class FFTOcean {
         foamAmount = clamp(foamAmount, 0.0, 1.0);
         vec3 foamColor = vec3(0.88, 0.94, 0.97) * foamAmount * 0.75;
 
+        // A wave that faces away reflects its neighbour, which reflects the sky in turn.
         vec3 R = reflect(-V, N);
+        R.y = abs(R.y);
         vec3 skyReflection = sampleSky(R);
         vec3 reflection = skyReflection * fresnel;
 
@@ -642,8 +670,7 @@ export class FFTOcean {
     );
 
     this.geometry.dispose();
-    this.geometry = new THREE.PlaneGeometry(this.size, this.size, this.meshSegments, this.meshSegments);
-    this.geometry.rotateX(-Math.PI / 2);
+    this.geometry = createSeaPatch(this.size, this.meshSegments);
     this.mesh.geometry = this.geometry;
 
     this.material.uniforms.heightMap.value = this.large.getHeightTexture();
