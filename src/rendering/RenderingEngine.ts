@@ -8,6 +8,7 @@ import { UnderwaterParticles, BubbleSystem, CreatureBubbleTrails } from './Under
 import { BioluminescenceSystem } from './Bioluminescence';
 import { CoralFormations } from './CoralFormations';
 import { SeaAnemones } from './SeaAnemones';
+import { Clownfish } from './Clownfish';
 import { MarineLife } from './MarineLife';
 import { KelpForest } from './KelpForest';
 import { FoamSystem } from './FoamSystem';
@@ -46,6 +47,7 @@ export class RenderingEngine {
   private realisticFloor?: THREE.Group; // Returns a Group from static method
   private sandFloorMaterial?: THREE.ShaderMaterial;
   private anemones?: SeaAnemones;
+  private clownfish?: Clownfish;
   private marineLife?: THREE.Group; // Returns a Group from static method
   private kelpForest?: KelpForest;
   private coralReef?: THREE.Group;
@@ -141,6 +143,7 @@ export class RenderingEngine {
 
     // Anemones clustered on reefs
     this.anemones = new SeaAnemones(this.scene, -30, 55);
+    this.clownfish = new Clownfish(this.scene);
 
     // Floor décor
     this.marineLife = MarineLife.createMarineCreatures(this.scene, -30, 140);
@@ -372,6 +375,7 @@ export class RenderingEngine {
     if (this.anemones) {
       this.anemones.update(deltaTime);
     }
+    this.clownfish?.update(deltaTime, this.camera.position);
     
     // Animate marine life (uses static method)
     if (this.marineLife) {
@@ -701,7 +705,10 @@ export class RenderingEngine {
    */
   /** The ambient reef animals that are not simulated entities. */
   public getReefAnimals(): readonly THREE.Object3D[] {
-    return this.extraOceanLife?.group.children ?? [];
+    return [
+      ...(this.extraOceanLife?.group.children ?? []),
+      ...(this.clownfish?.group.children ?? []),
+    ];
   }
 
   public getHDRIEnvironment(): HDRIEnvironment | undefined {
@@ -744,6 +751,7 @@ export class RenderingEngine {
     if (this.bioluminescence && 'dispose' in this.bioluminescence) (this.bioluminescence as { dispose: () => void }).dispose();
     if (this.kelpForest && 'dispose' in this.kelpForest) (this.kelpForest as { dispose: () => void }).dispose();
     if (this.anemones) this.anemones.dispose();
+    this.clownfish?.dispose();
     if (this.extraOceanLife) this.extraOceanLife.dispose();
     this.reefProps?.dispose();
     this.heroReef.dispose();
