@@ -162,6 +162,9 @@ export const enhancedMovementSystem = (world: OceanWorld) => {
       }
     }
 
+    // Last, so that the speed limit cannot scale a climb away on a steep slope.
+    if (!resident && (cType < 6 || cType === 9)) steerIntoView(eid, cType, dt);
+
     // Update position with Verlet integration for stability
     Position.x[eid] += Velocity.x[eid] * dt;
     Position.y[eid] += Velocity.y[eid] * dt;
@@ -193,13 +196,65 @@ function getBurstGlideThrust(eid: number): number {
   }
 }
 
-/** The swim area's seabed stays below this, so swimmers above it skip the floor check. */
+/** The seabed where small fish live stays below this, so those above it skip the floor check. */
 const FLOOR_CHECK_Y = -22;
 const FLOOR_CLEARANCE = 0.6;
 
+/** Roaming animals turn back past this distance from the middle, before the basin walls rise. */
+const ROAM_RANGE = 42;
+/** Height in metres that the bigger animals keep above the seabed, so none skims the opening reef. */
+const CRUISE_CLEARANCE: Readonly<Record<number, number>> = { 1: 2.5, 2: 4.5, 3: 2, 4: 1.8, 9: 10 };
+/** Space in metres that an animal's body needs around a reef rock. */
+const ROCK_MARGIN: Readonly<Record<number, number>> = { 1: 1.2, 2: 1.2, 4: 1 };
+const JELLYFISH_MAX_SPEED = 0.6;
+
+/**
+ * Turns a roaming animal back toward the middle and lifts it off the seabed. The ocean current
+ * pushes steadily one way, so without this the animals leave and never return.
+ */
+function steerIntoView(eid: number, cType: number, dt: number): void {
+  const x = Position.x[eid];
+  const z = Position.z[eid];
+  const distance = Math.hypot(x, z);
+  if (distance > ROAM_RANGE) {
+    const topSpeed = FIRA.maxSpeed[eid] > 0 ? FIRA.maxSpeed[eid] : JELLYFISH_MAX_SPEED;
+    const homeward = Math.min((distance - ROAM_RANGE) * 0.3, topSpeed);
+    const outward = (Velocity.x[eid] * x + Velocity.z[eid] * z) / distance;
+    if (outward > -homeward) {
+      const turn = (outward + homeward) * Math.min(1, 1.5 * dt);
+      Velocity.x[eid] -= (x / distance) * turn;
+      Velocity.z[eid] -= (z / distance) * turn;
+    }
+  }
+
+  const clearance = CRUISE_CLEARANCE[cType];
+  if (clearance !== undefined) {
+    // Judge the ground half a second ahead too, so a fast swimmer climbs before a slope.
+    const ground = Math.max(
+      seabedY(x, z),
+      seabedY(x + Velocity.x[eid] * 0.5, z + Velocity.z[eid] * 0.5)
+    );
+    // Dives slow down as they near the cruising height, and turn into a climb below it.
+    const fastest = 1.5 + 0.7 * Math.hypot(Velocity.x[eid], Velocity.z[eid]);
+    const slowestClimb = Math.min(fastest, (ground + clearance - Position.y[eid]) * 3);
+    if (Velocity.y[eid] < slowestClimb) Velocity.y[eid] = slowestClimb;
+  }
+
+  // Jellyfish have no top speed of their own.
+  if (cType === 3) {
+    const speed = Math.hypot(Velocity.x[eid], Velocity.y[eid], Velocity.z[eid]);
+    if (speed > JELLYFISH_MAX_SPEED) {
+      const scale = JELLYFISH_MAX_SPEED / speed;
+      Velocity.x[eid] *= scale;
+      Velocity.y[eid] *= scale;
+      Velocity.z[eid] *= scale;
+    }
+  }
+}
+
 /** Keep a swimmer above the sand, and slide it off any opening-reef rock it has entered. */
 function keepOutOfReef(eid: number): void {
-  if (Position.y[eid] < FLOOR_CHECK_Y) {
+  if (Position.y[eid] < FLOOR_CHECK_Y || CreatureType.type[eid] !== 0) {
     const lowest = seabedY(Position.x[eid], Position.z[eid]) + FLOOR_CLEARANCE;
     if (Position.y[eid] < lowest) {
       Position.y[eid] = lowest;
@@ -209,7 +264,7 @@ function keepOutOfReef(eid: number): void {
   _swimmer.x = Position.x[eid];
   _swimmer.y = Position.y[eid];
   _swimmer.z = Position.z[eid];
-  if (!pushOutOfHeroRocks(_swimmer, 0.5)) return;
+  if (!pushOutOfHeroRocks(_swimmer, ROCK_MARGIN[CreatureType.type[eid]] ?? 0.5)) return;
   Position.x[eid] = _swimmer.x;
   Position.y[eid] = _swimmer.y;
   Position.z[eid] = _swimmer.z;
