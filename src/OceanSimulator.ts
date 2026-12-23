@@ -15,6 +15,7 @@ import { createHuntingSystem } from './systems/HuntingSystem';
 import { createPopulationSystem } from './systems/PopulationSystem';
 import { createOceanCurrentsSystem } from './systems/OceanCurrentsSystem';
 import { createBiomechanicalAnimationSystem } from './systems/BiomechanicalAnimationSystem';
+import { OceanSound } from './audio/OceanSound';
 import { UIManager } from './ui/UIManager';
 import { shouldRefreshStats } from './ui/hudState';
 import { canvasToPngBlob, deliverPhoto } from './ui/photoCapture';
@@ -37,6 +38,7 @@ export class OceanSimulator {
   private meshPool: BatchedMeshPool;
   private uiManager: UIManager;
   private cameraController: CameraController;
+  private sound = new OceanSound();
   private pipeline: (world: OceanWorld) => OceanWorld;
   private animationFrameId: number | null = null;
   private huntingSystem: ReturnType<typeof createHuntingSystem>;
@@ -91,6 +93,7 @@ export class OceanSimulator {
     this.uiManager.onSpeedChange((speed) => this.setTimeScale(speed));
     this.uiManager.onLookToggle(() => this.toggleLookPreset());
     this.uiManager.onIntroReplay(() => this.replayIntro());
+    this.uiManager.onSoundToggle(() => this.sound.toggle());
     this.uiManager.onCapture(() => void this.capturePhoto());
     
     // Setup ocean controls
@@ -652,6 +655,7 @@ export class OceanSimulator {
     swimmer.z = this.renderEngine.camera.position.z;
     swimmer.speed = this.cameraController.getSpeed();
     swimmer.active = !this.cameraController.isCinematic();
+    this.sound.update(swimmer);
 
     // Sync camera position to debug GUI display
     this.debugParams.cameraX = Math.round(this.renderEngine.camera.position.x * 100) / 100;
@@ -709,6 +713,7 @@ export class OceanSimulator {
     this.cameraController.dispose();
     this.renderEngine.dispose();
     this.uiManager.dispose();
+    this.sound.dispose();
     this.debugGui.destroy();
     if (DEBUG) console.log('🗑️  Ocean Simulator disposed');
   }
@@ -724,20 +729,20 @@ export class OceanSimulator {
       this.renderEngine.render(0);
       const blob = await canvasToPngBlob(this.renderEngine.renderer.domElement);
       if (!blob) {
-        this.uiManager.setCaptureStatus('Capture failed');
+        this.uiManager.setCaptureStatus('Failed');
         setTimeout(() => this.uiManager.setCaptureStatus(null), 2500);
         return;
       }
       const result = await deliverPhoto(blob);
       if (result === 'failed') {
-        this.uiManager.setCaptureStatus('Capture failed');
+        this.uiManager.setCaptureStatus('Failed');
         setTimeout(() => this.uiManager.setCaptureStatus(null), 2500);
         return;
       }
       this.uiManager.setCaptureStatus(result === 'cancelled' ? null : 'Saved');
       if (result !== 'cancelled') setTimeout(() => this.uiManager.setCaptureStatus(null), 1500);
     } catch {
-      this.uiManager.setCaptureStatus('Capture failed');
+      this.uiManager.setCaptureStatus('Failed');
       setTimeout(() => this.uiManager.setCaptureStatus(null), 2500);
     }
   }
@@ -748,6 +753,7 @@ export class OceanSimulator {
   public togglePause(): void {
     this.isPaused = !this.isPaused;
     this.uiManager.setPaused(this.isPaused);
+    this.sound.setPaused(this.isPaused);
     if (DEBUG) console.log(this.isPaused ? '⏸️  Paused' : '▶️  Resumed');
   }
   
