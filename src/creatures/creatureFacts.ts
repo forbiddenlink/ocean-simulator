@@ -83,6 +83,11 @@ export const EXTRA_LIFE_FACTS: Readonly<Record<string, CreatureFact>> = {
     name: 'Clownfish',
     fact: 'All are born male. The leader of each group is the one that turns female.',
   },
+  sardine: {
+    // https://en.wikipedia.org/wiki/Bait_ball
+    name: 'Sardines',
+    fact: 'Under attack they pack into a ball that seldom lasts more than ten minutes.',
+  },
   cowfish: {
     // https://en.wikipedia.org/wiki/Longhorn_cowfish
     name: 'Longhorn cowfish',
