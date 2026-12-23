@@ -2,7 +2,14 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three-stdlib'
 import { litMaterial } from '../creatures/CreatureModelLoader'
 import { CoralFormations } from './CoralFormations'
+import { withCaustics } from './causticLight'
 import { sampleSandHeight } from './RealisticOceanFloor'
+
+/** One extra coral placed by hand or by HeroReef, on top of the random reef patches. */
+export interface ReefPropInstance {
+  matrix: THREE.Matrix4
+  color: THREE.Color
+}
 
 /** Where a prop grows: on the reef patches, or scattered over the whole seabed. */
 export type PropPlacement = 'reef' | 'scatter'
@@ -46,7 +53,8 @@ export class ReefProps {
     scene: THREE.Scene,
     floorDepth: number,
     entries: Record<string, ReefPropEntry> = REEF_PROP_PATHS,
-    seed = 1
+    seed = 1,
+    extra: Record<string, ReefPropInstance[]> = {}
   ): Promise<ReefProps> {
     const props = new ReefProps()
     const loader = new GLTFLoader()
@@ -72,10 +80,25 @@ export class ReefProps {
     for (const item of loaded) {
       if (!item || item.parts.length === 0) continue
       const matrices = ReefProps.placements(item.entry, floorDepth, random)
+      const added = extra[item.key] ?? []
+      const total = matrices.length + added.length
+      // An added colour replaces the entry's tint, which is already in the material.
+      const untint = new THREE.Color(item.entry.tint ?? 0xffffff)
+      const white = new THREE.Color(0xffffff)
+      const color = new THREE.Color()
       for (const part of item.parts) {
-        const mesh = new THREE.InstancedMesh(part.geometry, part.material, matrices.length)
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, total)
         mesh.name = `reefProp_${item.key}`
         for (let i = 0; i < matrices.length; i++) mesh.setMatrixAt(i, matrices[i])
+        if (added.length > 0) {
+          for (let i = 0; i < matrices.length; i++) mesh.setColorAt(i, white)
+          added.forEach((instance, i) => {
+            const c = instance.color
+            color.setRGB(c.r / untint.r, c.g / untint.g, c.b / untint.b)
+            mesh.setMatrixAt(matrices.length + i, instance.matrix)
+            mesh.setColorAt(matrices.length + i, color)
+          })
+        }
         mesh.instanceMatrix.needsUpdate = true
         mesh.computeBoundingSphere()
         mesh.castShadow = true
@@ -98,7 +121,7 @@ export class ReefProps {
       if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) return
       const geometry = mesh.geometry.clone()
       geometry.applyMatrix4(mesh.matrixWorld)
-      parts.push({ geometry, material: litMaterial(mesh.material) })
+      parts.push({ geometry, material: withCaustics(litMaterial(mesh.material)) })
     })
     return parts
   }
@@ -165,7 +188,7 @@ export class ReefProps {
 }
 
 /** Small deterministic PRNG so the reef layout is stable between reloads. */
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0

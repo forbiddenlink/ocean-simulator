@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sampleSandHeight } from './RealisticOceanFloor';
 import { CoralFormations } from './CoralFormations';
+import { clearOfHero, HERO_KELP } from './heroReefLayout';
 
 /** Blade outline: half width as a share of the widest point, from bladder to tip. */
 const BLADE_PROFILE = [0.1, 0.55, 0.88, 1, 0.97, 0.84, 0.6, 0.32, 0];
@@ -226,11 +227,15 @@ export class KelpForest {
     const up = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < count; i++) {
-      const patch = patches[i % patches.length];
       const a = Math.random() * Math.PI * 2;
-      const d = Math.pow(Math.random(), 0.7) * patch.r;
-      const x = patch.x + Math.cos(a) * d;
-      const z = patch.z + Math.sin(a) * d;
+      let { x, z } = HERO_KELP[i] ?? { x: 0, z: 0 };
+      if (i >= HERO_KELP.length) {
+        const patch = patches[i % patches.length];
+        const angle = Math.random() * Math.PI * 2;
+        const d = Math.pow(Math.random(), 0.7) * patch.r;
+        z = patch.z + Math.sin(angle) * d;
+        x = clearOfHero(patch.x + Math.cos(angle) * d, z);
+      }
       const y = floorY + sampleSandHeight(x, z);
       const height = 8 + Math.random() * 9;
       const phase = Math.random() * Math.PI * 2;

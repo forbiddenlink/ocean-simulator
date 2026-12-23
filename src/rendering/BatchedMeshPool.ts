@@ -3,6 +3,7 @@ import { query } from 'bitecs';
 import { Position, Velocity, Scale } from '../components/Transform';
 import { Mesh as MeshComponent, Color } from '../components/Rendering';
 import { CreatureType } from '../components/Biology';
+import { SchoolLeader } from '../components/Behavior';
 import type { OceanWorld } from '../core/World';
 import { RenderingEngine } from './RenderingEngine';
 import { ProceduralFishGeometry } from '../creatures/ProceduralFishGeometry';
@@ -15,7 +16,7 @@ import { WhaleGeometry } from '../creatures/WhaleGeometry';
 import { applyBiomechanicalAnimationToMesh } from '../systems/BiomechanicalAnimationSystem';
 import { TargetMemory } from '../systems/HuntingSystem';
 import type { CreatureModel, SwimStyle } from '../creatures/CreatureModelLoader';
-import { schoolFishBody } from '../creatures/SchoolFishModel';
+import { schoolFishBody, SHOAL_PAINT } from '../creatures/SchoolFishModel';
 
 // Debug flag - set to true for development debugging
 const DEBUG = false;
@@ -523,7 +524,7 @@ patterned *= vec3(0.88, 0.97, 1.05);
 // deep water seen from above, and a pale silvery belly that vanishes against the bright
 // surface seen from below. This is the strongest "real fish" cue at schooling distance.
 {
-  vec3 back = patterned * vec3(0.38, 0.46, 0.44);
+  vec3 back = patterned * vec3(0.6, 0.66, 0.64);
   vec3 flank = patterned;
   vec3 silver = mix(patterned, vec3(0.86, 0.9, 0.92), 0.55);
   float up = smoothstep(-0.02, 0.16, vLocalPosition.y);
@@ -746,6 +747,8 @@ diffuseColor.rgb = patterned;
       this.tempColor.g = Math.min(1, this.tempColor.g * (1 - g * 0.2) + 0.55 * g);
       this.tempColor.b = Math.min(1, this.tempColor.b * (1 - g * 0.1) + 0.85 * g);
     }
+    // Above 1 tells the scanned-fish shader to repaint the fish, not only tint it.
+    if (SchoolLeader.homeRange[eid] > 0) this.tempColor.multiplyScalar(SHOAL_PAINT);
     if (!instance.color.equals(this.tempColor)) {
       instance.color.copy(this.tempColor);
       mesh.setColorAt(instanceId, this.tempColor);

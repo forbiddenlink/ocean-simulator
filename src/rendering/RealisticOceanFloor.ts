@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+import { applyCaustics } from './causticLight';
+import { clearOfHero } from './heroReefLayout';
 import { CAUSTIC_GLSL } from './WaterMedium';
 
 function hash2(ix: number, iz: number): number {
@@ -85,13 +87,62 @@ float rockFbm(vec3 p) {
 }
 `
 
+/** Relief from screen derivatives: cheap, and fine for small boulders. */
+const BOULDER_RELIEF = `#include <normal_fragment_maps>
+{
+  float rockH = rockFbm(vRockPos * 5.0) + rockPits * 0.35;
+  vec2 dH = vec2(dFdx(rockH), dFdy(rockH)) * 1.6;
+  vec3 sx = dFdx(-vViewPosition);
+  vec3 sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal);
+  vec3 r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection;
+  vec3 rockGrad = sign(det) * (dH.x * r1 + dH.y * r2);
+  normal = normalize(abs(det) * normal - rockGrad);
+}`
+
+/**
+ * Relief for rocks the camera gets close to. Screen derivatives are constant over 2x2 pixels,
+ * which shows as blocks up close, so this samples the height either side in world space.
+ */
+const WORLD_ROCK_RELIEF = `#include <normal_fragment_maps>
+{
+  vec3 q = vRockPos * 5.0;
+  float relief = 1.0 - smoothstep(0.15, 0.7, length(fwidth(q)));
+  if (relief > 0.0) {
+    const float e = 0.09;
+    float h = rockFbm(q);
+    vec3 slope = vec3(
+      rockFbm(q + vec3(e, 0.0, 0.0)) - h,
+      rockFbm(q + vec3(0.0, e, 0.0)) - h,
+      rockFbm(q + vec3(0.0, 0.0, e)) - h
+    ) / e;
+    vec3 n = normalize(vRockWorldNormal);
+    slope -= n * dot(slope, n);
+    normal = normalize(normal - mat3(viewMatrix) * slope * 0.85 * relief);
+  }
+}`
+
 /**
  * Stone surface for the scattered boulders, matching the rock on the floor itself:
  * mottled and pitted stone, algae on the up-facing tops, sparse coralline crust, and
  * a bumped normal so the light grazes the detail. Patterns are in object space, so
- * each boulder keeps its own pattern as it is scaled and turned.
+ * each boulder keeps its own pattern as it is scaled and turned. Large rocks pass
+ * `worldScale` (pattern units per metre) so their detail stays fine instead of stretching.
  */
-function applyBoulderSurface(shader: THREE.WebGLProgramParametersWithUniforms): void {
+export function applyBoulderSurface(
+  shader: THREE.WebGLProgramParametersWithUniforms,
+  worldScale?: number
+): void {
+  const worldPattern =
+    worldScale === undefined
+      ? ''
+      : `vec4 rockWorld = vec4(position, 1.0);
+#ifdef USE_INSTANCING
+rockWorld = instanceMatrix * rockWorld;
+#endif
+vRockPos = (modelMatrix * rockWorld).xyz * ${worldScale.toFixed(3)};
+`;
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
@@ -103,7 +154,7 @@ varying vec3 vRockWorldNormal;`
       '#include <begin_vertex>',
       `#include <begin_vertex>
 vRockPos = position;
-#ifdef USE_INSTANCING
+${worldPattern}#ifdef USE_INSTANCING
 vRockWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
 #else
 vRockWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
@@ -125,18 +176,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.2, 0.26), rockCrust * 0.55
     )
     .replace(
       '#include <normal_fragment_maps>',
-      `#include <normal_fragment_maps>
-{
-  float rockH = rockFbm(vRockPos * 5.0) + rockPits * 0.35;
-  vec2 dH = vec2(dFdx(rockH), dFdy(rockH)) * 1.6;
-  vec3 sx = dFdx(-vViewPosition);
-  vec3 sy = dFdy(-vViewPosition);
-  vec3 r1 = cross(sy, normal);
-  vec3 r2 = cross(normal, sx);
-  float det = dot(sx, r1) * faceDirection;
-  vec3 rockGrad = sign(det) * (dH.x * r1 + dH.y * r2);
-  normal = normalize(abs(det) * normal - rockGrad);
-}`
+      worldScale === undefined ? BOULDER_RELIEF : WORLD_ROCK_RELIEF
     );
 }
 
@@ -329,16 +369,16 @@ export class RealisticOceanFloor {
           float ripplePhase = dot(p.xz + rippleWarp, rippleDir) * (6.2831853 / 0.7);
           float rippleFade = 1.0 - smoothstep(0.9, 2.6, fwidth(ripplePhase));
           float rippleAmount = rippleFade * (1.0 - rockMask)
-            * mix(0.35, 1.0, smoothstep(0.25, 0.6, fbm(p.xz * 0.05 + 1.3)));
+            * mix(0.12, 1.0, smoothstep(0.35, 0.65, fbm(p.xz * 0.09 + 1.3)));
           float ripple = (sin(ripplePhase) + 0.3 * sin(2.0 * ripplePhase)) * 0.5 + 0.5;
           // Slope across the crests for the shading normal. Steeper than real ripples, so
           // they still read through the water's haze.
-          float rippleSlope = (cos(ripplePhase) + 0.6 * cos(2.0 * ripplePhase)) * 1.0;
+          float rippleSlope = (cos(ripplePhase) + 0.6 * cos(2.0 * ripplePhase)) * 0.5;
           vec2 rippleGrad = rippleDir * rippleSlope * rippleAmount;
-          vec3 sand = mix(vec3(0.46, 0.42, 0.34), vec3(0.58, 0.53, 0.43), grain);
+          vec3 sand = mix(vec3(0.52, 0.48, 0.4), vec3(0.64, 0.6, 0.5), grain);
           sand *= mix(0.72, 1.06, smoothstep(0.3, 0.7, patches));
           // Fine dark grit settles in the troughs.
-          sand *= mix(1.0, mix(0.55, 1.12, ripple), rippleAmount);
+          sand *= mix(1.0, mix(0.78, 1.06, ripple), rippleAmount);
           // Scattered shell grit.
           sand = mix(sand, vec3(0.7, 0.68, 0.62), step(0.965, noise(p.xz * 9.0)) * 0.6);
 
@@ -434,7 +474,10 @@ export class RealisticOceanFloor {
       clearcoat: 0.08,
       clearcoatRoughness: 0.7,
     });
-    rockMaterial.onBeforeCompile = applyBoulderSurface;
+    rockMaterial.onBeforeCompile = (shader) => {
+      applyBoulderSurface(shader);
+      applyCaustics(shader);
+    };
     rockMaterial.customProgramCacheKey = () => 'boulder-surface';
 
     const count = 180;
@@ -451,8 +494,8 @@ export class RealisticOceanFloor {
     const color = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      const x = (Math.random() - 0.5) * 340;
       const z = (Math.random() - 0.5) * 340;
+      const x = clearOfHero((Math.random() - 0.5) * 340, z);
       const s = Math.random() < 0.18
         ? 2.8 + Math.random() * 2.4
         : 0.45 + Math.random() * 1.9;
