@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sampleSandHeight } from './RealisticOceanFloor';
 import { CoralFormations } from './CoralFormations';
+import { HOST_ANEMONE } from './heroReefLayout';
 
 /**
  * Sea anemones — oral disc + tentacles with clamped sway.
@@ -50,6 +51,8 @@ export class SeaAnemones {
 
       this.buildAnemone(x, y, z, bodyGeometries, tentacleGeometries);
     }
+
+    this.buildHostAnemone(floorDepth, bodyGeometries, tentacleGeometries);
 
     this.meshes.push(
       this.buildMesh(bodyGeometries, 'anemoneBodies', {
@@ -134,6 +137,74 @@ export class SeaAnemones {
       const tentacle = this.createTentacleGeometry(0.022);
       tentacle.applyMatrix4(transform);
       this.tag(tentacle, origin, attach, anemonePhase, anemonePhase + i * 0.3, 1, color);
+      tentacleGeometries.push(tentacle);
+    }
+  }
+
+  /**
+   * The clownfish's anemone: a broad disc packed with thick, blunt tentacles, pale at the
+   * tips. It shares the colony's two meshes, so it adds no draw calls.
+   */
+  private buildHostAnemone(
+    floorDepth: number,
+    bodyGeometries: THREE.BufferGeometry[],
+    tentacleGeometries: THREE.BufferGeometry[]
+  ): void {
+    const { x, z, radius, height } = HOST_ANEMONE;
+    const y = floorDepth + sampleSandHeight(x, z);
+    const origin = new THREE.Vector3(x, y, z);
+    const tentacleLength = 0.4;
+    const discY = height - tentacleLength;
+    const phase = 1.2;
+
+    const column = new THREE.CylinderGeometry(radius * 0.95, radius * 0.6, discY + 0.1, 28);
+    column.translate(x, y + discY / 2 - 0.05, z);
+    this.tag(column, origin, origin, phase, 0, 0, new THREE.Color(0x7a2f5c));
+    bodyGeometries.push(column);
+
+    const count = 300;
+    const stem = new THREE.Color(0x6f7f45);
+    const tip = new THREE.Color(0xe9b8dc);
+    const color = new THREE.Color();
+    const attach = new THREE.Vector3();
+    const transform = new THREE.Matrix4();
+    const quaternion = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const scale = new THREE.Vector3();
+    // Blunt finger: nearly straight, slightly swollen at the end.
+    const profile = [
+      [0.026, 0], [0.023, 0.3], [0.02, 0.65], [0.026, 0.85], [0.025, 0.94], [0.014, 0.99], [0, 1],
+    ].map(([r, h]) => new THREE.Vector2(r, h * tentacleLength));
+
+    for (let i = 0; i < count; i++) {
+      // Sunflower spacing covers the disc evenly.
+      const share = Math.sqrt((i + 0.5) / count);
+      const angle = i * 2.39996;
+      attach.set(
+        x + Math.cos(angle) * share * radius,
+        y + discY - share * share * 0.08,
+        z + Math.sin(angle) * share * radius
+      );
+      const lean = share * share * 1.05 + (Math.random() - 0.5) * 0.35;
+      euler.set(Math.sin(angle) * lean, 0, -Math.cos(angle) * lean);
+      quaternion.setFromEuler(euler);
+      scale.set(1, 0.8 + Math.random() * 0.4, 1);
+      transform.compose(attach, quaternion, scale);
+
+      const tentacle = new THREE.LatheGeometry(profile, 7);
+      const heights = Array.from(
+        { length: tentacle.attributes.position.count },
+        (_, v) => tentacle.attributes.position.getY(v) / tentacleLength
+      );
+      tentacle.applyMatrix4(transform);
+      this.tag(tentacle, origin, attach, phase, phase + angle * 0.13 + share * 2, 1.6, stem);
+      const colors = tentacle.attributes.color;
+      heights.forEach((h, v) => {
+        color.lerpColors(stem, tip, THREE.MathUtils.smoothstep(h, 0.45, 0.95));
+        // Darker between the bases, where the crown shades itself.
+        color.multiplyScalar(0.35 + 0.65 * Math.min(1, h * 1.6));
+        colors.setXYZ(v, color.r, color.g, color.b);
+      });
       tentacleGeometries.push(tentacle);
     }
   }

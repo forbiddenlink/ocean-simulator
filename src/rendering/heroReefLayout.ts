@@ -38,6 +38,9 @@ export const HERO_ROCKS: readonly HeroRock[] = [
 /** The swim-through arch at the end of the channel, opening along Z. */
 export const HERO_ARCH = { x: 0.6, z: -24, span: 5.2, tube: 1.6 } as const
 
+/** The large anemone by the opening camera that the clownfish live in. Height is to its tentacle tips. */
+export const HOST_ANEMONE = { x: -1.9, z: -0.6, radius: 0.72, height: 0.95 } as const
+
 /** Kelp that frames the opening view. */
 export const HERO_KELP: ReadonlyArray<{ x: number; z: number }> = [
   { x: -8.6, z: 0.5 },

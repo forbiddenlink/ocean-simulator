@@ -78,6 +78,11 @@ const BY_TYPE: Readonly<Record<number, CreatureFact>> = {
 
 /** Ambient reef animals, by the `userData.kind` that ExtraOceanLife sets. */
 export const EXTRA_LIFE_FACTS: Readonly<Record<string, CreatureFact>> = {
+  clownfish: {
+    // https://www.nationalgeographic.com/animals/fish/facts/clownfish
+    name: 'Clownfish',
+    fact: 'All are born male. The leader of each group is the one that turns female.',
+  },
   cowfish: {
     // https://en.wikipedia.org/wiki/Longhorn_cowfish
     name: 'Longhorn cowfish',
