@@ -4,7 +4,7 @@ import { CreatureGuide } from './creatures/CreatureGuide';
 import type { CreatureModel } from './creatures/CreatureModelLoader';
 import { createOceanWorld, updateWorldTime } from './core/World';
 import type { OceanWorld } from './core/World';
-import { createFish, createShark, createDolphin, createJellyfish, createRay, createTurtle, createWhale, createCrab, createStarfish, createSeaUrchin } from './core/EntityFactory';
+import { createFish, createShark, createDolphin, createJellyfish, createRay, createTurtle, createGreeterTurtle, createWhale, createCrab, createStarfish, createSeaUrchin } from './core/EntityFactory';
 import * as EntityFactory from './core/EntityFactory';
 import { RenderingEngine } from './rendering/RenderingEngine';
 import { BatchedMeshPool, createBatchedRenderSystem } from './rendering/BatchedMeshPool';
@@ -22,7 +22,6 @@ import { UIManager } from './ui/UIManager';
 import { shouldRefreshStats } from './ui/hudState';
 import { onWaterTap } from './ui/tapInput';
 import { canvasToPngBlob, deliverPhoto } from './ui/photoCapture';
-import { Species } from './components/Biology';
 import { Color } from './components/Rendering';
 import { FIRA, SchoolLeader } from './components/Behavior';
 import GUI from 'lil-gui';
@@ -35,6 +34,8 @@ type LookPresetName = 'tropical-clear' | 'inky-cinematic' | 'bioluminescent';
 /**
  * Main application class
  */
+const _facing = new THREE.Vector3();
+
 export class OceanSimulator {
   private world: OceanWorld;
   private renderEngine: RenderingEngine;
@@ -505,10 +506,7 @@ export class OceanSimulator {
     }
 
     // One green turtle cruising up the channel toward the opening camera.
-    const greeter = createTurtle(this.world, -3.5, -23.5, -19, 'green');
-    Species.depthPreference[greeter] = -23.5;
-    Velocity.x[greeter] = 0.15;
-    Velocity.z[greeter] = 0.5;
+    createGreeterTurtle(this.world);
 
     // === WHALES — rare giants in far distance ===
     createWhale(this.world, 55, -17, -55, 'humpback');
@@ -680,6 +678,13 @@ export class OceanSimulator {
     swimmer.z = this.renderEngine.camera.position.z;
     swimmer.speed = this.cameraController.getSpeed();
     swimmer.active = !this.cameraController.isCinematic();
+    this.renderEngine.camera.getWorldDirection(_facing);
+    const level = Math.hypot(_facing.x, _facing.z);
+    // Looking straight up or down has no level direction, so keep the last one.
+    if (level > 0.1) {
+      this.world.swimmerFacing.x = _facing.x / level;
+      this.world.swimmerFacing.z = _facing.z / level;
+    }
     this.sound.update(swimmer);
 
     // Sync camera position to debug GUI display

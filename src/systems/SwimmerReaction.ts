@@ -19,6 +19,37 @@ const CURIOUS: Record<number, { ring: number; spread: number; range: number; one
   5: { ring: 3.5, spread: 1, range: 12, oneIn: 2 }, // turtle
 };
 
+/** A greeter comes from this far, stays about this long, then keeps to itself for a while. */
+const GREET_RANGE = 60;
+const GREET_DISTANCE = 2.9;
+const VISIT_SECONDS = 25;
+const REST_SECONDS = 60;
+
+/** Runs a greeter's visit clock. Returns true while it wants to be with the swimmer. */
+function wantsToGreet(eid: number, distance: number, dt: number): boolean {
+  let clock = SwimmerReaction.visitClock[eid] || 0;
+  if (clock < 0) clock = Math.min(0, clock + dt);
+  else if (distance < 6) clock += dt;
+  if (clock > VISIT_SECONDS) clock = -REST_SECONDS;
+  SwimmerReaction.visitClock[eid] = clock;
+  return clock >= 0;
+}
+
+/** Swim to a spot ahead of the visitor, then drift from side to side there, in plain view. */
+function swimInFront(world: OceanWorld, eid: number, curiosity: number, dt: number): void {
+  const { swimmer, swimmerFacing: facing } = world;
+  const side = Math.sin((SwimmerReaction.visitClock[eid] || 0) * 0.4) * 1.7;
+  const toX = swimmer.x + facing.x * GREET_DISTANCE - facing.z * side - Position.x[eid];
+  const toY = swimmer.y + 0.05 - Position.y[eid];
+  const toZ = swimmer.z + facing.z * GREET_DISTANCE + facing.x * side - Position.z[eid];
+  const gap = Math.max(0.01, Math.hypot(toX, toY, toZ));
+  const pace = Math.min(1.5, gap) / gap;
+  const turn = Math.min(1, 2 * curiosity * dt);
+  Velocity.x[eid] += (toX * pace - Velocity.x[eid]) * turn;
+  Velocity.y[eid] += (toY * pace - Velocity.y[eid]) * turn;
+  Velocity.z[eid] += (toZ * pace - Velocity.z[eid]) * turn;
+}
+
 /** Alarm passes between neighbours a little weaker each time, so a scare crosses a school and fades. */
 export function catchAlarm(eid: number, neighbourAlarm: number, dt: number): void {
   const caught = neighbourAlarm * 0.85;
@@ -50,12 +81,15 @@ export function reactToSwimmer(world: OceanWorld, eid: number, dt: number): void
 
   if (isFish && swimmer.active && swimmer.speed > RUSH_SPEED && distance < STARTLE_DISTANCE) alarm = 1;
 
+  const greeter = CreatureType.type[eid] === 5 && SwimmerReaction.greets[eid] === 1;
+  const drawn = greeter
+    ? wantsToGreet(eid, distance, dt) && distance < GREET_RANGE
+    : distance < kind.range && eid % kind.oneIn === 0;
   const interested =
     swimmer.active &&
     swimmer.speed < CALM_SPEED &&
     alarm < 0.1 &&
-    distance < kind.range &&
-    eid % kind.oneIn === 0;
+    drawn;
   // Interest builds slowly and drops quickly.
   curiosity += ((interested ? 1 : 0) - curiosity) * Math.min(1, (interested ? 0.8 : 3) * dt);
 
@@ -68,6 +102,8 @@ export function reactToSwimmer(world: OceanWorld, eid: number, dt: number): void
     Velocity.x[eid] += ((dx / distance) * flee - Velocity.x[eid]) * turn;
     Velocity.y[eid] += ((dy / distance) * flee * 0.4 - Velocity.y[eid]) * turn;
     Velocity.z[eid] += ((dz / distance) * flee - Velocity.z[eid]) * turn;
+  } else if (greeter && curiosity > 0.05) {
+    swimInFront(world, eid, curiosity, dt);
   } else if (curiosity > 0.05) {
     // Swim in to a ring around the swimmer and circle there. Each animal keeps its own ring and height.
     const ring = kind.ring + ((eid * 0.61) % 1) * kind.spread;
