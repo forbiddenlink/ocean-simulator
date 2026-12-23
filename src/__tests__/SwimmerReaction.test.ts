@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SchoolLeader, SwimmerReaction } from '../components/Behavior'
-import { Position } from '../components/Transform'
+import { Position, Scale, Velocity } from '../components/Transform'
 import { createFish } from '../core/EntityFactory'
 import { createOceanWorld } from '../core/World'
 import { enhancedMovementSystem } from '../systems/EnhancedMovementSystem'
@@ -69,6 +69,50 @@ describe('fish reacting to the swimmer', () => {
     const far = fish.filter((e) => Position.x[e] < 0)
     run(0.5)
     expect(far.some((e) => SwimmerReaction.alarm[e] > 0.2)).toBe(true)
+  })
+
+  it('keep a bigger fish further from the lens', () => {
+    const { world, fish, run } = school()
+    for (const e of fish) Scale.x[e] = 2.6
+    world.swimmer = { x: 8, y: Y, z: 0, speed: 0, active: true }
+    run(10)
+    let nearest = Infinity
+    for (let i = 0; i < 20; i++) {
+      run(0.5)
+      for (const e of fish) {
+        nearest = Math.min(nearest, Math.hypot(Position.x[e] - 8, Position.y[e] - Y, Position.z[e]))
+      }
+    }
+    expect(nearest).toBeGreaterThan(3.5)
+  })
+
+  it('go around the camera when they swim straight at it', () => {
+    const { world, fish, run } = school(1)
+    const [e] = fish
+    SchoolLeader.homeRange[e] = 0
+    Scale.x[e] = 2
+    let nearest = Infinity
+    for (const active of [true, false]) {
+      world.swimmer = { x: 0, y: Y, z: 0, speed: 3, active }
+      for (let heading = 0; heading < 8; heading++) {
+        const angle = (heading * Math.PI) / 4
+        Position.x[e] = Math.cos(angle) * 6
+        Position.y[e] = Y
+        Position.z[e] = Math.sin(angle) * 6
+        for (let i = 0; i < 240; i++) {
+          // Swimming hard at the camera on every frame is the worst case.
+          const gap = Math.hypot(Position.x[e], Position.y[e] - Y, Position.z[e])
+          if (gap > 3) {
+            Velocity.x[e] = (-Position.x[e] / gap) * 2
+            Velocity.y[e] = 0
+            Velocity.z[e] = (-Position.z[e] / gap) * 2
+          }
+          run(1 / 60)
+          nearest = Math.min(nearest, Math.hypot(Position.x[e], Position.y[e] - Y, Position.z[e]))
+        }
+      }
+    }
+    expect(nearest).toBeGreaterThan(2)
   })
 
   it('ignore the camera during the scripted intro', () => {

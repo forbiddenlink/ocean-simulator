@@ -1,6 +1,6 @@
 import { SwimmerReaction } from '../components/Behavior';
 import { CreatureType } from '../components/Biology';
-import { Position, Velocity } from '../components/Transform';
+import { Position, Scale, Velocity } from '../components/Transform';
 import type { OceanWorld } from '../core/World';
 
 /** Below this speed (m/s) the swimmer counts as calm and curious animals approach. */
@@ -9,6 +9,8 @@ const CALM_SPEED = 1.5;
 export const RUSH_SPEED = 5.5;
 const STARTLE_DISTANCE = 8;
 const PERSONAL_SPACE = 1.6;
+/** Extra metres that a fish keeps for each step of scale above 1, so a big one never fills the view. */
+const ROOM_PER_SCALE = 1.2;
 const FLEE_SPEED = 6;
 const ALARM_SECONDS = 2.5;
 
@@ -71,6 +73,8 @@ export function reactToSwimmer(world: OceanWorld, eid: number, dt: number): void
   const { swimmer } = world;
   const isFish = CreatureType.type[eid] === 0;
 
+  const extraRoom = isFish ? Math.max(0, (Scale.x[eid] || 1) - 1) * ROOM_PER_SCALE : 0;
+
   let alarm = Math.max(0, (SwimmerReaction.alarm[eid] || 0) - dt / ALARM_SECONDS);
   let curiosity = SwimmerReaction.curiosity[eid] || 0;
 
@@ -106,7 +110,7 @@ export function reactToSwimmer(world: OceanWorld, eid: number, dt: number): void
     swimInFront(world, eid, curiosity, dt);
   } else if (curiosity > 0.05) {
     // Swim in to a ring around the swimmer and circle there. Each animal keeps its own ring and height.
-    const ring = kind.ring + ((eid * 0.61) % 1) * kind.spread;
+    const ring = kind.ring + extraRoom + ((eid * 0.61) % 1) * kind.spread;
     const approach = Math.max(-1, Math.min(1, distance - ring));
     const circle = eid % 4 < 2 ? 0.5 : -0.5;
     const height = dy + (((eid * 0.37) % 1) - 0.5) * 2;
@@ -116,11 +120,18 @@ export function reactToSwimmer(world: OceanWorld, eid: number, dt: number): void
     Velocity.z[eid] += ((dz * approach + dx * circle) / distance - Velocity.z[eid]) * turn;
   }
 
-  // At any speed, fish part to let the swimmer through.
-  if (isFish && swimmer.active && distance < PERSONAL_SPACE) {
-    const push = ((PERSONAL_SPACE - distance) / PERSONAL_SPACE) * 12 * dt;
-    Velocity.x[eid] -= (dx / distance) * push;
-    Velocity.y[eid] -= (dy / distance) * push;
-    Velocity.z[eid] -= (dz / distance) * push;
+  // At any speed, fish part to let the swimmer through. They do so for the intro camera too.
+  const room = PERSONAL_SPACE + extraRoom;
+  if (isFish && distance < room) {
+    // Limit the speed toward the swimmer, down to zero and then outward, and turn what is removed
+    // sideways. A plain push loses to the swimming burst, which adds speed every frame.
+    const inward = (Velocity.x[eid] * dx + Velocity.y[eid] * dy + Velocity.z[eid] * dz) / distance;
+    const excess = inward - (distance - room * 0.8) * 3;
+    if (excess > 0) {
+      const side = Velocity.z[eid] * dx - Velocity.x[eid] * dz < 0 ? -0.7 : 0.7;
+      Velocity.x[eid] -= ((dx + dz * side) / distance) * excess;
+      Velocity.y[eid] -= (dy / distance) * excess;
+      Velocity.z[eid] -= ((dz - dx * side) / distance) * excess;
+    }
   }
 }
