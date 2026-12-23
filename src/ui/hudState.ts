@@ -23,7 +23,7 @@ export function getHudTotalState(total: number, hasSpawned: boolean): HudTotalSt
   if (!ready) {
     return { ready: false, totalText: HUD_PLACEHOLDER, label: 'Loading ocean life' };
   }
-  return { ready: true, totalText: formatHudCount(total), label: 'Living entities' };
+  return { ready: true, totalText: formatHudCount(total), label: 'animals' };
 }
 
 /** Format a population count for display. Invalid values render as the placeholder. */

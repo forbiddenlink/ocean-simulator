@@ -18,7 +18,7 @@ describe('getHudTotalState', () => {
 
   it('becomes ready as soon as the total is positive', () => {
     const s = getHudTotalState(42, false);
-    expect(s).toEqual({ ready: true, totalText: '42', label: 'Living entities' });
+    expect(s).toEqual({ ready: true, totalText: '42', label: 'animals' });
   });
 
   it('stays ready after spawning even if the population later hits zero', () => {
