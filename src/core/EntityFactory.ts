@@ -659,6 +659,11 @@ export function createTurtle(
 
   addComponent(world, eid, CreatureType);
   CreatureType.type[eid] = 5; // Turtle
+  SwimmerReaction.greets[eid] = 0;
+  SchoolLeader.homeRange[eid] = 0;
+  SwimmerReaction.visitClock[eid] = 0;
+  SwimmerReaction.alarm[eid] = 0;
+  SwimmerReaction.curiosity[eid] = 0;
   CreatureType.variant[eid] = species === 'green' ? 0 : species === 'hawksbill' ? 1 : 2;
   CreatureType.isPredator[eid] = 0;
   CreatureType.isAggressive[eid] = 0;
@@ -719,6 +724,20 @@ export function createTurtle(
   // Initialize burst-glide animation parameters
   initializeBurstGlideParams(eid);
 
+  return eid;
+}
+
+/** The green turtle that comes up the channel to meet the visitor at the opening view. */
+export function createGreeterTurtle(world: OceanWorld): number {
+  const eid = createTurtle(world, -3.5, -23.5, -19, 'green');
+  Species.depthPreference[eid] = -23.5;
+  Velocity.x[eid] = 0.15;
+  Velocity.z[eid] = 0.5;
+  SwimmerReaction.greets[eid] = 1;
+  // Between visits it stays over the opening reef instead of wandering off.
+  SchoolLeader.homeX[eid] = -2;
+  SchoolLeader.homeZ[eid] = -12;
+  SchoolLeader.homeRange[eid] = 10;
   return eid;
 }
 

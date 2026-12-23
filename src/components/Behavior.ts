@@ -43,6 +43,8 @@ export const SchoolLeader = {
 export const SwimmerReaction = {
   alarm: [] as number[],
   curiosity: [] as number[],
+  greets: [] as number[],       // 1 = notices the visitor from afar and comes to say hello
+  visitClock: [] as number[],   // Seconds into a greeter's visit; negative while it rests between visits
 };
 
 /**

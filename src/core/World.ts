@@ -20,6 +20,8 @@ export interface OceanWorld extends ReturnType<typeof createWorld> {
   timeOfDay: number;
   /** The visitor. Inactive during the scripted camera path. Speed is in m/s. */
   swimmer: { x: number; y: number; z: number; speed: number; active: boolean };
+  /** Level direction the visitor is looking in, as a unit vector. */
+  swimmerFacing: { x: number; z: number };
 }
 
 /**
@@ -50,6 +52,7 @@ export function createOceanWorld(): OceanWorld {
   world.timeOfDay = 0.5; // Start at noon
 
   world.swimmer = { x: 0, y: 0, z: 0, speed: 0, active: false };
+  world.swimmerFacing = { x: 0, z: -1 };
 
   return world;
 }
