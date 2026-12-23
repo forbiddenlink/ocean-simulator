@@ -39,6 +39,12 @@ export const SchoolLeader = {
   homeRange: [] as number[],    // How far it strays from home, in metres (0 = roams freely)
 };
 
+/** How an animal is responding to the visitor swimming nearby. Both run from 0 to 1. */
+export const SwimmerReaction = {
+  alarm: [] as number[],
+  curiosity: [] as number[],
+};
+
 /**
  * Vision component - Field of view and blind spots
  */

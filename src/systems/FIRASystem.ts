@@ -1,6 +1,7 @@
 import { query } from 'bitecs';
 import { Position, Velocity, Acceleration } from '../components/Transform';
-import { FIRA, Vision, Wander, SchoolLeader } from '../components/Behavior';
+import { FIRA, Vision, Wander, SchoolLeader, SwimmerReaction } from '../components/Behavior';
+import { catchAlarm } from './SwimmerReaction';
 import type { OceanWorld } from '../core/World';
 
 // Pre-allocated buffer for force accumulators (reused across frames)
@@ -9,6 +10,9 @@ let forcesCapacity = 0;
 
 // Debug flag - set to true for development debugging
 const DEBUG = false;
+
+/** Fish pick up alarm from neighbours this close, in metres. */
+const ALARM_REACH = 3;
 
 /**
  * FIRA System - Fish-Inspired Robotic Algorithm
@@ -44,6 +48,7 @@ export const firaSystem = (world: OceanWorld) => {
     let alignmentX = 0, alignmentY = 0, alignmentZ = 0;
     let cohesionX = 0, cohesionY = 0, cohesionZ = 0;
     let neighborCount = 0;
+    let neighborAlarm = 0;
 
     const perceptionRadius = FIRA.perceptionRadius[eid];
     const separationRadius = FIRA.separationRadius[eid];
@@ -150,6 +155,14 @@ export const firaSystem = (world: OceanWorld) => {
           }
         }
 
+        // Alarm passes between close neighbours
+        if (dist < ALARM_REACH && SwimmerReaction.alarm[otherEid] > neighborAlarm) {
+          neighborAlarm = SwimmerReaction.alarm[otherEid];
+        }
+
+        // A neighbour that has left to look at the swimmer does not lead the school after it
+        if (SwimmerReaction.curiosity[otherEid] > 0.3) continue;
+
         // ALIGNMENT - Match velocity with smooth blending
         const distanceFactor = 1.0 - (dist / perceptionRadius);
         alignmentX += Velocity.x[otherEid] * distanceFactor;
@@ -164,6 +177,8 @@ export const firaSystem = (world: OceanWorld) => {
         neighborCount++;
       }
     }
+
+    catchAlarm(eid, neighborAlarm, world.time.delta);
 
     // Average flocking forces
     if (neighborCount > 0) {

@@ -86,7 +86,9 @@ function isUiTarget(target: EventTarget | null): boolean {
 
 export class CameraController {
   private camera: THREE.PerspectiveCamera;
-  private moveSpeed: number = 5.0;
+  private cruiseSpeed: number = 4.0; // Slow enough that fish stay calm
+  private rushSpeed: number = 9.0;   // Shift, or a full two-finger drag; fish scatter
+  private swim: THREE.Vector3 = new THREE.Vector3(); // Current velocity, eased so swimming has weight
   private rotateSpeed: number = 0.002;
 
   private keys: Set<string> = new Set();
@@ -283,11 +285,17 @@ export class CameraController {
 
   public stopCinematic(): void {
     this.cinematicActive = false;
+    this.swim.set(0, 0, 0);
     // Re-derive yaw/pitch from current orientation so manual control resumes cleanly.
     const dir = this._look;
     this.camera.getWorldDirection(dir);
     this.yaw = Math.atan2(dir.x, dir.z);
     this.pitch = Math.asin(-Math.max(-1, Math.min(1, -dir.y)));
+  }
+
+  /** Swimming speed in m/s. */
+  public getSpeed(): number {
+    return this.cinematicActive ? 0 : this.swim.length();
   }
 
   public isCinematic(): boolean {
@@ -352,14 +360,17 @@ export class CameraController {
     if (this.keys.has('a')) this._velocity.sub(this._right);
     if (this.keys.has('e')) this._velocity.add(this._up);
     if (this.keys.has('q')) this._velocity.sub(this._up);
-    if (this.touchSwim.forward) this._velocity.addScaledVector(this._forward, this.touchSwim.forward);
-    if (this.touchSwim.strafe) this._velocity.addScaledVector(this._right, this.touchSwim.strafe);
+    this._velocity.normalize().multiplyScalar(this.keys.has('shift') ? this.rushSpeed : this.cruiseSpeed);
+    // A short two-finger drag drifts, a full one rushes.
+    const drag = Math.min(1, Math.hypot(this.touchSwim.forward, this.touchSwim.strafe)) * this.rushSpeed;
+    if (this.touchSwim.forward) this._velocity.addScaledVector(this._forward, this.touchSwim.forward * drag);
+    if (this.touchSwim.strafe) this._velocity.addScaledVector(this._right, this.touchSwim.strafe * drag);
 
-    if (this._velocity.length() > 0) {
-      // Keys give full speed; a partial two-finger drag gives partial speed.
-      const throttle = Math.min(1, this._velocity.length());
-      this._velocity.normalize().multiplyScalar(this.moveSpeed * deltaTime * throttle);
-      this.camera.position.add(this._velocity);
+    this._velocity.clampLength(0, this.rushSpeed);
+    this.swim.lerp(this._velocity, 1 - Math.exp(-5 * deltaTime));
+
+    if (this.swim.lengthSq() > 1e-4) {
+      this.camera.position.addScaledVector(this.swim, deltaTime);
 
       pushOutOfHeroRocks(this.camera.position, 0.8);
       clampToSwimVolume(this.camera.position);
