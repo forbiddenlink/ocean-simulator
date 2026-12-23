@@ -294,6 +294,8 @@ export class UIManager {
       #ocean-ui .op-total .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #ocean-ui .op-total { gap: 10px; }
       #ocean-ui .op-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+      #ocean-ui .op-credits { display: block; margin-top: 10px; padding: 4px 0; font-size: 12px; text-align: center; color: var(--ink); text-underline-offset: 3px; }
+      #ocean-ui .op-credits:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
       #ocean-ui .op-total.loading .l { animation: op-loading-pulse 1.6s ease-in-out infinite; }
       @keyframes op-loading-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
       @media (max-width: 720px) {
@@ -404,6 +406,7 @@ export class UIManager {
         <button id="btn-speed" class="op-btn">Speed &middot; 1&times;</button>
         <button id="btn-capture" class="op-btn" type="button" aria-label="Capture photo of the current view">Capture photo</button>
       </div>
+      <a class="op-credits" href="credits.html" target="_blank" rel="noopener">3D model credits</a>
     `;
 
     return panel;
