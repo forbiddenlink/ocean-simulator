@@ -9,6 +9,7 @@ import { BioluminescenceSystem } from './Bioluminescence';
 import { CoralFormations } from './CoralFormations';
 import { SeaAnemones } from './SeaAnemones';
 import { Clownfish } from './Clownfish';
+import { SardineShoal } from './SardineShoal';
 import { MarineLife } from './MarineLife';
 import { KelpForest } from './KelpForest';
 import { FoamSystem } from './FoamSystem';
@@ -48,6 +49,7 @@ export class RenderingEngine {
   private sandFloorMaterial?: THREE.ShaderMaterial;
   private anemones?: SeaAnemones;
   private clownfish?: Clownfish;
+  private sardines?: SardineShoal;
   private marineLife?: THREE.Group; // Returns a Group from static method
   private kelpForest?: KelpForest;
   private coralReef?: THREE.Group;
@@ -144,6 +146,7 @@ export class RenderingEngine {
     // Anemones clustered on reefs
     this.anemones = new SeaAnemones(this.scene, -30, 55);
     this.clownfish = new Clownfish(this.scene);
+    this.sardines = new SardineShoal(this.scene, coarsePointer ? 0.5 : 1);
 
     // Floor décor
     this.marineLife = MarineLife.createMarineCreatures(this.scene, -30, 140);
@@ -376,6 +379,7 @@ export class RenderingEngine {
       this.anemones.update(deltaTime);
     }
     this.clownfish?.update(deltaTime, this.camera.position);
+    this.sardines?.update(deltaTime, this.camera.position);
     
     // Animate marine life (uses static method)
     if (this.marineLife) {
@@ -708,6 +712,7 @@ export class RenderingEngine {
     return [
       ...(this.extraOceanLife?.group.children ?? []),
       ...(this.clownfish?.group.children ?? []),
+      ...(this.sardines ? [this.sardines.mesh] : []),
     ];
   }
 
@@ -752,6 +757,7 @@ export class RenderingEngine {
     if (this.kelpForest && 'dispose' in this.kelpForest) (this.kelpForest as { dispose: () => void }).dispose();
     if (this.anemones) this.anemones.dispose();
     this.clownfish?.dispose();
+    this.sardines?.dispose();
     if (this.extraOceanLife) this.extraOceanLife.dispose();
     this.reefProps?.dispose();
     this.heroReef.dispose();
