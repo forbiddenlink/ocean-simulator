@@ -22,4 +22,14 @@ describe('SprayParticles', () => {
     }
     expect(lowestLive).toBeGreaterThanOrEqual(-0.5)
   })
+
+  it('goes dark at night with the sea', () => {
+    // Spray used to keep its noon brightness, so it showed as white balls on a black sea.
+    const scene = new THREE.Scene()
+    const spray = new SprayParticles(scene, 10)
+    const material = (scene.children[0] as THREE.Points).material as THREE.ShaderMaterial
+    spray.setDaylight(0)
+    expect(material.uniforms.daylight.value).toBe(0)
+    expect(material.fragmentShader).toMatch(/gl_FragColor = vec4\(mist \* mix\([^)]*daylight\)/)
+  })
 })

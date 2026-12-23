@@ -178,6 +178,11 @@ export class PostProcessingPipeline {
     this.dofEffect.cocMaterial.worldFocusDistance = worldDistance;
   }
 
+  /** Share of the lens blur to show, 0 = none. */
+  setDofStrength(strength: number): void {
+    this.dofEffect.blendMode.opacity.value = strength;
+  }
+
   setDofBokeh(scale: number): void {
     this.dofEffect.bokehScale = scale;
   }

@@ -45,6 +45,7 @@ export class SprayParticles {
         time: { value: 0 },
         color: { value: new THREE.Color(0xffffff) },
         opacity: { value: 0.6 },
+        daylight: { value: 1 },
       },
       vertexShader: `
         attribute float size;
@@ -54,13 +55,15 @@ export class SprayParticles {
           vLifetime = size; // Reuse size attribute for lifetime visualization
           
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * (300.0 / -mvPosition.z);
+          // Drops, not balls: about 5 cm across, and never more than a few pixels.
+          gl_PointSize = clamp(size * (45.0 / -mvPosition.z), 1.0, 5.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: `
         uniform vec3 color;
         uniform float opacity;
+        uniform float daylight;
         varying float vLifetime;
         
         void main() {
@@ -73,7 +76,8 @@ export class SprayParticles {
           alpha *= vLifetime * opacity;
           // Cool blue-white mist tint
           vec3 mist = mix(color, vec3(0.75, 0.9, 1.0), 0.45);
-          gl_FragColor = vec4(mist, alpha * 0.85);
+          // Spray has no light of its own, so it goes dark with the sea.
+          gl_FragColor = vec4(mist * mix(0.04, 1.0, daylight), alpha * 0.85);
         }
       `,
       transparent: true,
@@ -221,6 +225,12 @@ export class SprayParticles {
    */
   public setSpawnRate(rate: number): void {
     this.spawnRate = 1.0 / rate;
+  }
+
+  /** How much daylight reaches the spray, 0 (night) to 1 (noon). */
+  public setDaylight(strength: number): void {
+    (this.particleSystem.material as THREE.ShaderMaterial).uniforms.daylight.value =
+      THREE.MathUtils.clamp(strength, 0, 1);
   }
 
   /**

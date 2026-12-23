@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHELTERED_HEIGHT } from './FFTOcean';
 
 /**
  * Foam generation and rendering system
@@ -60,7 +61,7 @@ export class FoamSystem {
           float h = 0.0;
           if (hasWaterHeight > 0.5) {
             h = texture2D(waterHeightMap, uv).r;
-            pos.y += h;
+            pos.y += h * ${SHELTERED_HEIGHT.toFixed(2)};
           }
           vHeight = h;
           vec4 worldPos = modelMatrix * vec4(pos, 1.0);

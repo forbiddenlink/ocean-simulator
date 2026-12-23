@@ -424,6 +424,7 @@ export class RenderingEngine {
       this._sunStrength = Math.max(0, sunAngle);
       this.postProcessing.water.setSun(sunDir, this._sunStrength);
       this.fftOcean?.setDaylight(this._sunStrength);
+      this.sprayParticles?.setDaylight(this._sunStrength);
       this.extraOceanLife?.setDaylight(this._sunStrength);
       this.kelpForest?.setDaylight(this._sunStrength);
       this.anemones?.setDaylight(this._sunStrength);
@@ -484,6 +485,8 @@ export class RenderingEngine {
       // Soften bokeh in the deep murk, sharpen on close subjects
       const bokeh = THREE.MathUtils.clamp(1.6 + this._dofFocus * 0.035, 1.6, 2.8);
       this.postProcessing.setDofBokeh(bokeh);
+      // The blur stands in for murky water, so the air above the waves has none.
+      this.postProcessing.setDofStrength(THREE.MathUtils.clamp(-this.camera.position.y, 0, 1));
     }
 
     // Water medium reconstructs world position from depth with this camera.
