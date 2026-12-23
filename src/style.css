@@ -119,27 +119,11 @@ body {
   }
 }
 
-/* Panel Exit Animation (Subtler than enter) */
-@keyframes panelExit {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
 /* Panel Base Styles */
 .ocean-panel {
   animation: panelEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.ocean-panel.exiting {
-  animation: panelExit 0.3s cubic-bezier(0.4, 0, 0.6, 1) forwards;
 }
 
 /* Button Transitions - Emil's Speed + Jakub's Smoothness */
@@ -159,11 +143,6 @@ body {
 .ocean-button:active {
   transform: scale(0.98);
   transition-duration: 0.05s;
-}
-
-/* Smooth opacity transitions for UI visibility toggle */
-#ocean-ui {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Slider enhancements - Subtle hover feedback */

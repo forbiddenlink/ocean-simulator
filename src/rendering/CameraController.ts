@@ -81,7 +81,7 @@ export function touchSwimAxis(dx: number, dy: number): { forward: number; strafe
 
 /** Touches that start on a HUD panel or the debug GUI belong to the UI, not the camera. */
 function isUiTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('#ocean-ui .op, .lil-gui') !== null;
+  return target instanceof Element && target.closest('#ocean-ui, .lil-gui') !== null;
 }
 
 export class CameraController {
@@ -153,7 +153,7 @@ export class CameraController {
     };
     this.boundOnKeyUp = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
     this.boundOnMouseDown = (e: MouseEvent) => {
-      if (e.button === 0) {
+      if (e.button === 0 && !isUiTarget(e.target)) {
         if (this.cinematicActive) this.stopCinematic();
         this.mouseDown = true;
         this.lastMouseX = e.clientX;

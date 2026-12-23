@@ -128,12 +128,12 @@ export class OceanSimulator {
       this.debugGui.hide();
     }
     
-    // Place the debug GUI below the top-right info panel. The styles go on the GUI's own
-    // element: its parent is <body>, so styling the parent never moved the panel.
+    // The styles go on the GUI's own element: its parent is <body>, so styling the parent
+    // never moved the panel.
     const guiEl = this.debugGui.domElement;
     guiEl.style.zIndex = '900'; // Below custom UI panels (z-index: 1000)
-    guiEl.style.top = '240px';  // Below info panel
-    guiEl.style.right = '22px';
+    guiEl.style.top = '20px';
+    guiEl.style.right = '20px';
     
     this.setupDebugGui();
 
