@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.5.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* add a clownfish family living in an anemone by the opening view ([#153](https://github.com/forbiddenlink/ocean-simulator/issues/153)) ([e914611](https://github.com/forbiddenlink/ocean-simulator/commit/e914611130091541e42b456496fb7df6bf65db6d))
+* add a sardine shoal that parts around the visitor ([#156](https://github.com/forbiddenlink/ocean-simulator/issues/156)) ([a9bc97d](https://github.com/forbiddenlink/ocean-simulator/commit/a9bc97de9eac4c09ea89298cb479f234306266b3))
+* add composed views and creature facts ([#151](https://github.com/forbiddenlink/ocean-simulator/issues/151)) ([4f6c2e8](https://github.com/forbiddenlink/ocean-simulator/commit/4f6c2e87e2ea1a2742fbde06a6738515ed3c655b))
+* add ocean sound that follows the swimmer ([#150](https://github.com/forbiddenlink/ocean-simulator/issues/150)) ([e8501df](https://github.com/forbiddenlink/ocean-simulator/commit/e8501dffc6627a55bf299ad6bb0fbdbc0b11b8a7))
+* clear the screen so the ocean is the interface ([#148](https://github.com/forbiddenlink/ocean-simulator/issues/148)) ([2544ace](https://github.com/forbiddenlink/ocean-simulator/commit/2544ace099f27aa5f748e8a05335276821ff6877))
+* let a sea turtle come over to greet the visitor ([#152](https://github.com/forbiddenlink/ocean-simulator/issues/152)) ([75cda12](https://github.com/forbiddenlink/ocean-simulator/commit/75cda12549a8151c241f0de1ba40306a83041824))
+* let dolphins leap from the water ([#159](https://github.com/forbiddenlink/ocean-simulator/issues/159)) ([1cd557a](https://github.com/forbiddenlink/ocean-simulator/commit/1cd557af88b37e78cbad632232500d2caa237a7f))
+* make fish react to the swimmer ([#149](https://github.com/forbiddenlink/ocean-simulator/issues/149)) ([f8d4a45](https://github.com/forbiddenlink/ocean-simulator/commit/f8d4a459908b6102ffa808f72e90eb4719401ee3))
+* **reef:** open on a composed coral reef with resident fish schools ([#147](https://github.com/forbiddenlink/ocean-simulator/issues/147)) ([8d7eecc](https://github.com/forbiddenlink/ocean-simulator/commit/8d7eeccd9763457bfb6584dc05b4cd6cce8117d0))
+
+
+### Bug Fixes
+
+* **credits:** show 3D model credits in the app ([#145](https://github.com/forbiddenlink/ocean-simulator/issues/145)) ([64bfa57](https://github.com/forbiddenlink/ocean-simulator/commit/64bfa575b3b0486359e33de0a103b511aeefd2e1))
+* keep the bigger animals in view and off the reef ([#154](https://github.com/forbiddenlink/ocean-simulator/issues/154)) ([b06016f](https://github.com/forbiddenlink/ocean-simulator/commit/b06016fc4a0ffa0e92a17f9d2f00d36226b915fc))
+* make the sea look like water from above ([#158](https://github.com/forbiddenlink/ocean-simulator/issues/158)) ([6b84454](https://github.com/forbiddenlink/ocean-simulator/commit/6b8445443bba6702f3e7518cc1cc651c1ef3f142))
+* remove the ragged patches from the school fish ([#155](https://github.com/forbiddenlink/ocean-simulator/issues/155)) ([3454d14](https://github.com/forbiddenlink/ocean-simulator/commit/3454d140735b66f1221cb9fddf07aed70c176e2c))
+* stop big fish from filling the view ([#157](https://github.com/forbiddenlink/ocean-simulator/issues/157)) ([b8a55d0](https://github.com/forbiddenlink/ocean-simulator/commit/b8a55d0d24851348535128fe58e121128332796a))
+
 ## [1.4.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.3.4...v1.4.0) (2026-12-23)
 
 
