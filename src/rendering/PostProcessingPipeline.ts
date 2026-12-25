@@ -131,6 +131,19 @@ export class PostProcessingPipeline {
     this.setChromaticAberration(0, 0);
   }
 
+  /**
+   * Shader programs depend on the render target, so this compiles against the buffer the
+   * scene is drawn into. Compiled for the canvas, they would all be compiled again.
+   */
+  public async compileScene(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    const renderer = this.composer.getRenderer();
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.composer.inputBuffer);
+    const compiled = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(previous);
+    await compiled;
+  }
+
   render(deltaTime?: number): void {
     this.composer.render(deltaTime);
   }

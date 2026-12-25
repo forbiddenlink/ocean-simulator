@@ -554,6 +554,13 @@ export class OceanSimulator {
     }
   }
   
+  /** Gets the first frame ready in the background. Call before start(). */
+  public async prepare(): Promise<void> {
+    // Put the animals in the scene, so that their shaders are compiled too.
+    this.meshPool.updateMeshes(this.world);
+    await this.renderEngine.prepare();
+  }
+
   /**
    * Start the simulation loop
    */

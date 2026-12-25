@@ -47,10 +47,9 @@ function showInitError(error: unknown) {
 }
 
 // Initialize simulator
-function startSimulator() {
+async function startSimulator() {
   const simulator = new OceanSimulator(canvas);
   (window as unknown as { __sim: OceanSimulator }).__sim = simulator;
-  simulator.start();
 
   // Scanned creature models from public/models/. Best-effort: each loaded model replaces
   // that species' procedural body; a failed load leaves it procedural. Never blocks startup.
@@ -68,6 +67,13 @@ function startSimulator() {
     .catch(() => {
       /* procedural school fish */
     });
+
+  // The loading card stays up and keeps moving while the shaders compile. If that fails,
+  // the first frame compiles them instead.
+  // The timeout lets the browser draw the card once between building and compiling.
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+  await simulator.prepare().catch((error) => console.warn('[startup] shader compile failed', error));
+  simulator.start();
 
   // Fade the loading/title card once the scene has painted a couple of frames.
   const dismissLoader = () => {
@@ -97,11 +103,7 @@ if (isAtlantis) {
     .then(({ startLab }) => startLab(canvas))
     .catch(showInitError);
 } else {
-  try {
-    startSimulator();
-  } catch (error) {
-    showInitError(error);
-  }
+  startSimulator().catch(showInitError);
 }
 
 // Error reporting loads after startup and stays off unless VITE_SENTRY_DSN is set.
