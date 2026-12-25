@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.0...v1.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* shorten the freeze while the ocean loads ([#161](https://github.com/forbiddenlink/ocean-simulator/issues/161)) ([3470218](https://github.com/forbiddenlink/ocean-simulator/commit/34702188760f4def4f2695666ff3dbf6a57e865b))
+
 ## [1.5.0](https://github.com/forbiddenlink/ocean-simulator/compare/v1.4.0...v1.5.0) (2026-12-23)
 
 
