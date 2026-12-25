@@ -21,6 +21,13 @@ caustics, AgX tonemapping).
 - `pnpm run preview` - preview the production build
 - `pnpm run test` - `vitest run`
 - `pnpm run test:watch` / `pnpm run test:ui` - interactive test runs
+- `pnpm lab:before [subject...]`, then `pnpm lab:compare [subject...]` - before/after pictures of
+  one model at a time, same camera, time and seed; exits 1 if any pixel changed and writes the
+  difference to `lab-shots/diff/`. Options: `--view side,angle`, `--look tropical-clear`. Take the
+  before pictures on the same machine: another GPU draws slightly different pixels.
+- `/?mode=lab&subject=shark` on the dev server - the same lab by hand, moving, with a picker
+- `pnpm speed` - frame times (p50, p95, p99, worst) of the production build on the opening
+  flythrough; run it with nothing else using the GPU
 - `pnpm run biome:check` / `pnpm run biome:fix` / `pnpm run biome:format`
 
 ## Architecture (ECS via bitECS)

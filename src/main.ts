@@ -9,10 +9,13 @@ import {
 } from './creatures/CreatureModelLoader';
 
 // Sunken Atlantis is opt-in and loaded on demand, so the default page stays as it was.
-const isAtlantis = new URLSearchParams(window.location.search).get('mode') === 'atlantis'
+const mode = new URLSearchParams(window.location.search).get('mode')
+const isAtlantis = mode === 'atlantis'
+// The look lab shows one model at a time. It is a development tool, so it sends no analytics.
+const isLab = mode === 'lab'
 
 // Initialize PostHog. Not in Atlantis mode: its URL carries the seed, which must not be sent.
-if (import.meta.env.VITE_POSTHOG_KEY && !isAtlantis) {
+if (import.meta.env.VITE_POSTHOG_KEY && !isAtlantis && !isLab) {
   posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
     api_host: (import.meta.env.VITE_POSTHOG_HOST as string) || 'https://us.posthog.com',
     capture_pageview: true,
@@ -88,6 +91,10 @@ function startSimulator() {
 if (isAtlantis) {
   import('./atlantis')
     .then(({ startAtlantis }) => startAtlantis(canvas))
+    .catch(showInitError);
+} else if (isLab) {
+  import('./lab')
+    .then(({ startLab }) => startLab(canvas))
     .catch(showInitError);
 } else {
   try {
