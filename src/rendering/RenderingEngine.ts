@@ -105,7 +105,8 @@ export class RenderingEngine {
     this.renderer.setPixelRatio(this.budgetedPixelRatio());
     this.renderedCssSize = `${window.innerWidth}x${window.innerHeight}`;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCFSoftShadowMap turns into this one on the first frame, which compiles every shader twice.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     
     // Disable renderer tone mapping - PostProcessingPipeline handles it
     // Having both causes double tone mapping which crushes darks to black
@@ -298,6 +299,14 @@ export class RenderingEngine {
     this.renderer.setPixelRatio(this.budgetedPixelRatio());
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.postProcessing.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  /**
+   * Compiles the scene's shaders without blocking the page. The first render would
+   * otherwise compile them all at once and freeze it.
+   */
+  public async prepare(): Promise<void> {
+    await this.postProcessing.compileScene(this.scene, this.camera);
   }
 
   public render(deltaTime?: number): void {
