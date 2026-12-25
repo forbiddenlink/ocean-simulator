@@ -46,33 +46,48 @@ function showInitError(error: unknown) {
   (mainContent ?? document.body).appendChild(message);
 }
 
+// The longest the loading card waits for the shaders.
+const MAX_PREPARE_MS = 8000;
+
 // Initialize simulator
 async function startSimulator() {
   const simulator = new OceanSimulator(canvas);
   (window as unknown as { __sim: OceanSimulator }).__sim = simulator;
 
+  // The loading card stays up and keeps moving while the shaders compile. If that fails or
+  // takes too long, the first frame compiles them instead.
+  // The first timeout lets the browser draw the card once between building and compiling.
+  const prepared = new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+    .then(() =>
+      Promise.race([
+        simulator.prepare(),
+        new Promise((resolve) => setTimeout(resolve, MAX_PREPARE_MS)),
+      ])
+    )
+    .catch((error) => console.warn('[startup] shader compile failed', error));
+
+  // The models wait for `prepared`: a swap disposes materials, and three.js never settles
+  // compileAsync if a material it is waiting for is disposed.
   // Scanned creature models from public/models/. Best-effort: each loaded model replaces
   // that species' procedural body; a failed load leaves it procedural. Never blocks startup.
   CreatureModelLoader.preload(CREATURE_MODEL_PATHS)
-    .then((models) => {
+    .then(async (models) => {
+      await prepared;
       if (models.size > 0) simulator.setCreatureModels(models);
     })
     .catch(() => {
       /* fully procedural fallback */
     });
   CreatureModelLoader.loadTemplates(SCHOOL_FISH_MODEL_PATHS)
-    .then((templates) => {
+    .then(async (templates) => {
+      await prepared;
       if (templates.size > 0) simulator.setSchoolFishModels(templates);
     })
     .catch(() => {
       /* procedural school fish */
     });
 
-  // The loading card stays up and keeps moving while the shaders compile. If that fails,
-  // the first frame compiles them instead.
-  // The timeout lets the browser draw the card once between building and compiling.
-  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-  await simulator.prepare().catch((error) => console.warn('[startup] shader compile failed', error));
+  await prepared;
   simulator.start();
 
   // Fade the loading/title card once the scene has painted a couple of frames.
