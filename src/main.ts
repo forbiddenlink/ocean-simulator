@@ -21,6 +21,8 @@ if (import.meta.env.VITE_POSTHOG_KEY && !isAtlantis && !isLab) {
     capture_pageview: true,
     capture_pageleave: true,
   });
+  // Every app shares one PostHog project, so each event names its app.
+  posthog.register({ app: 'ocean-simulator' });
 }
 
 // Create canvas element
