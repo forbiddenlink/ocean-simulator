@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.1...v1.5.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* stop the loading card from getting stuck in Safari ([#163](https://github.com/forbiddenlink/ocean-simulator/issues/163)) ([9fc2dda](https://github.com/forbiddenlink/ocean-simulator/commit/9fc2ddafd1638e4fc84149fa4f9feaa8061dbb90))
+
 ## [1.5.1](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.0...v1.5.1) (2026-12-25)
 
 
