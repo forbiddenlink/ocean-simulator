@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.3](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.2...v1.5.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* tag PostHog events with the app name ([#165](https://github.com/forbiddenlink/ocean-simulator/issues/165)) ([8996185](https://github.com/forbiddenlink/ocean-simulator/commit/89961852c389398af4fb00265a73c491df48d5f9))
+
 ## [1.5.2](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.1...v1.5.2) (2026-12-25)
 
 
