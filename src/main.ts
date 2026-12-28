@@ -59,22 +59,22 @@ async function startSimulator() {
   // The loading card stays up and keeps moving while the shaders compile. If that fails or
   // takes too long, the first frame compiles them instead.
   // The first timeout lets the browser draw the card once between building and compiling.
-  const prepared = new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
-    .then(() =>
-      Promise.race([
-        simulator.prepare(),
-        new Promise((resolve) => setTimeout(resolve, MAX_PREPARE_MS)),
-      ])
-    )
+  const compiled = new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+    .then(() => simulator.prepare())
     .catch((error) => console.warn('[startup] shader compile failed', error));
+  const prepared = Promise.race([
+    compiled,
+    new Promise((resolve) => setTimeout(resolve, MAX_PREPARE_MS)),
+  ]);
 
-  // The models wait for `prepared`: a swap disposes materials, and three.js never settles
-  // compileAsync if a material it is waiting for is disposed.
+  // The models wait for `compiled`, not `prepared`: a swap disposes materials, and three.js
+  // throws from its compileAsync timer if a material it is still waiting for is disposed.
+  // On a slow GPU the compile can outlast MAX_PREPARE_MS.
   // Scanned creature models from public/models/. Best-effort: each loaded model replaces
   // that species' procedural body; a failed load leaves it procedural. Never blocks startup.
   CreatureModelLoader.preload(CREATURE_MODEL_PATHS)
     .then(async (models) => {
-      await prepared;
+      await compiled;
       if (models.size > 0) simulator.setCreatureModels(models);
     })
     .catch(() => {
@@ -82,7 +82,7 @@ async function startSimulator() {
     });
   CreatureModelLoader.loadTemplates(SCHOOL_FISH_MODEL_PATHS)
     .then(async (templates) => {
-      await prepared;
+      await compiled;
       if (templates.size > 0) simulator.setSchoolFishModels(templates);
     })
     .catch(() => {
