@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.5](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.4...v1.5.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* let screen readers announce the simulation label ([#169](https://github.com/forbiddenlink/ocean-simulator/issues/169)) ([5e0144c](https://github.com/forbiddenlink/ocean-simulator/commit/5e0144c23408364e110f0766625e9e653a777c81))
+
 ## [1.5.4](https://github.com/forbiddenlink/ocean-simulator/compare/v1.5.3...v1.5.4) (2026-12-28)
 
 
