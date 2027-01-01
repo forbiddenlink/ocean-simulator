@@ -48,13 +48,13 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(vitest@4.1.12)
       pixelmatch:
-        specifier: ^8.0.0
+        specifier: 8.0.0
         version: 8.0.0
       playwright:
-        specifier: ^1.66.1
+        specifier: 1.66.1
         version: 1.66.1
       pngjs:
-        specifier: ^7.0.0
+        specifier: 7.0.0
         version: 7.0.0
       terser:
         specifier: 5.51.4
