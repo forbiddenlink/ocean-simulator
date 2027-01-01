@@ -27,8 +27,8 @@
     "pngjs": "7.0.0",
     "terser": "5.51.4",
     "three-stdlib": "2.36.1",
-    "typescript": "7.0.2",
-    "vite": "8.3.8",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "4.1.12"
   },
   "dependencies": {
@@ -56,5 +56,5 @@
   "overrides": {
     "esbuild": ">=0.28.1"
   },
-  "packageManager": "pnpm@10.34.9"
+  "packageManager": "pnpm@10.34.10"
 }
