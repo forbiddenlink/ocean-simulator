@@ -22,9 +22,9 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@vitest/ui": "4.1.12",
-    "pixelmatch": "^8.0.0",
-    "playwright": "^1.66.1",
-    "pngjs": "^7.0.0",
+    "pixelmatch": "8.0.0",
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0",
     "terser": "5.51.4",
     "three-stdlib": "2.36.1",
     "typescript": "7.0.2",
